@@ -2,6 +2,7 @@ let scene, camera, renderer, water, sky;
         let sun, sunMesh, moon, moonMesh;
         let directionalLight, ambientLight;
         let rock, stars;
+        let seabed;
         let bioluminescence;
         let controls;
         let pmremGenerator;
@@ -313,6 +314,7 @@ let scene, camera, renderer, water, sky;
             directionalLight = new THREE.DirectionalLight(SUNSET_COLOR.getHex(), 1); 
             scene.add(directionalLight);
 
+            createSeabed();
             createRock();
             createFloaters(DrifanConfig.population.bottles, DrifanConfig.population.driftwood, DrifanConfig.population.lanterns, DrifanConfig.population.watches, DrifanConfig.population.records, DrifanConfig.population.glassFloats, DrifanConfig.population.boats);
 
