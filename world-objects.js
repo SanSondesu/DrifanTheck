@@ -1,4 +1,88 @@
 /* world-objects.js: feature functions using shared app.js state. */
+
+        // 海面の下に広がる、静かな浅瀬の砂地。
+        // 通常時は水面に隠れ、将来の「のぞく」機能で見せられるよう独立したMeshにする。
+        function createSeabed() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const image = ctx.createImageData(canvas.width, canvas.height);
+
+            for (let y = 0; y < canvas.height; y++) {
+                for (let x = 0; x < canvas.width; x++) {
+                    const u = x / canvas.width;
+                    const v = y / canvas.height;
+                    const broadRipple = Math.sin(u * 18.0 + Math.sin(v * 8.0) * 1.35 + v * 7.0) * 0.58
+                        + Math.sin(v * 15.0 - u * 5.0) * 0.24;
+                    const fineRipple = Math.sin(u * 76.0 + v * 29.0 + Math.sin(v * 21.0) * 0.8) * 0.12;
+                    const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+                    const grain = (hash - Math.floor(hash) - 0.5) * 8.0;
+                    const shade = broadRipple * 4.8 + fineRipple * 2.0 + grain;
+                    const i = (y * canvas.width + x) * 4;
+                    image.data[i] = Math.max(0, Math.min(255, 181 + shade));
+                    image.data[i + 1] = Math.max(0, Math.min(255, 172 + shade));
+                    image.data[i + 2] = Math.max(0, Math.min(255, 153 + shade * 0.92));
+                    image.data[i + 3] = 255;
+                }
+            }
+            ctx.putImageData(image, 0, 0);
+
+            const sandTexture = new THREE.CanvasTexture(canvas);
+            sandTexture.wrapS = THREE.RepeatWrapping;
+            sandTexture.wrapT = THREE.RepeatWrapping;
+            sandTexture.repeat.set(2.15, 1.8);
+            sandTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            sandTexture.encoding = THREE.sRGBEncoding;
+            sandTexture.generateMipmaps = true;
+            sandTexture.minFilter = THREE.LinearMipmapLinearFilter;
+            sandTexture.magFilter = THREE.LinearFilter;
+
+            const sandGeometry = new THREE.PlaneGeometry(1200, 900, 1, 1);
+            const sandMaterial = new THREE.MeshStandardMaterial({
+                map: sandTexture,
+                bumpMap: sandTexture,
+                bumpScale: 0.075,
+                color: 0xffffff,
+                roughness: 0.98,
+                metalness: 0.0
+            });
+            seabed = new THREE.Mesh(sandGeometry, sandMaterial);
+            seabed.name = 'DrifanTheck-Seabed';
+            seabed.rotation.x = -Math.PI / 2;
+            // 岩の最下部に自然に触れる程度の浅い海底。
+            seabed.position.y = -4.82;
+            seabed.receiveShadow = false;
+            scene.add(seabed);
+
+            // 砂地の広さを邪魔しない、ごく少量の小石。
+            const pebbleGeometry = new THREE.SphereGeometry(1, 10, 7);
+            const pebbleMaterials = [
+                new THREE.MeshStandardMaterial({ color: 0x777d7d, roughness: 0.96 }),
+                new THREE.MeshStandardMaterial({ color: 0x918d82, roughness: 0.98 }),
+                new THREE.MeshStandardMaterial({ color: 0x626f78, roughness: 0.94 })
+            ];
+            for (let i = 0; i < 26; i++) {
+                const pebble = new THREE.Mesh(
+                    pebbleGeometry,
+                    pebbleMaterials[i % pebbleMaterials.length]
+                );
+                const size = 0.12 + Math.random() * 0.22;
+                pebble.scale.set(size * (1.15 + Math.random() * 0.8), size * 0.34, size * (0.8 + Math.random() * 0.7));
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 8 + Math.random() * 78;
+                pebble.position.set(
+                    Math.cos(angle) * radius,
+                    -4.82 + size * 0.12,
+                    Math.sin(angle) * radius * 0.72
+                );
+                pebble.rotation.y = Math.random() * Math.PI * 2;
+                pebble.rotation.z = (Math.random() - 0.5) * 0.12;
+                pebble.name = 'SeabedPebble';
+                scene.add(pebble);
+            }
+        }
+
         function createRock() {
             const geometry = new THREE.IcosahedronGeometry(3.5, 4);
             const pos = geometry.attributes.position;
