@@ -60,9 +60,11 @@ let scene, camera, renderer, water, sky;
                     savedSurfaceViewState = null;
                 }
             }
-            water.material.transparent = isSeabedViewActive;
-            water.material.depthWrite = !isSeabedViewActive;
-            water.material.needsUpdate = true;
+            if (isSeabedViewActive) {
+                water.material.transparent = true;
+                water.material.depthWrite = false;
+                water.material.needsUpdate = true;
+            }
             const button = document.getElementById('seabed-view-btn');
             if (button) {
                 button.textContent = isSeabedViewActive ? '海面に戻る' : '海底をのぞく';
