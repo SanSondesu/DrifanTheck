@@ -1186,6 +1186,12 @@
                 const revealTarget = isSeabedViewActive ? 1 : 0;
                 SEABED_VIEW_REVEAL.value += (revealTarget - SEABED_VIEW_REVEAL.value)
                     * (1 - Math.pow(0.0015, deltaSeconds));
+                // 完全に海面へ戻ってから通常の不透明描画へ切り替え、復帰時の急な見た目の変化を防ぐ。
+                if (!isSeabedViewActive && SEABED_VIEW_REVEAL.value < 0.005 && water.material.transparent) {
+                    water.material.transparent = false;
+                    water.material.depthWrite = true;
+                    water.material.needsUpdate = true;
+                }
             }
             controls.update();
             if (isSeabedViewActive) {
