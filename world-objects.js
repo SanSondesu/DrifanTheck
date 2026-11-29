@@ -3,6 +3,7 @@
         // 海面の下に広がる、静かな浅瀬の砂地。
         // 通常時は水面に隠れ、将来の「のぞく」機能で見せられるよう独立したMeshにする。
         function createSeabed() {
+            seabedAnimatedObjects = [];
             const canvas = document.createElement('canvas');
             canvas.width = 512;
             canvas.height = 512;
@@ -63,12 +64,17 @@
                 new THREE.MeshStandardMaterial({ color: 0x918d82, roughness: 0.98 }),
                 new THREE.MeshStandardMaterial({ color: 0x626f78, roughness: 0.94 })
             ];
-            for (let i = 0; i < 26; i++) {
+            const pebbleGeometries = [
+                new THREE.DodecahedronGeometry(1, 0),
+                new THREE.IcosahedronGeometry(1, 1),
+                new THREE.SphereGeometry(1, 9, 6)
+            ];
+            for (let i = 0; i < 58; i++) {
                 const pebble = new THREE.Mesh(
-                    pebbleGeometry,
+                    pebbleGeometries[i % pebbleGeometries.length],
                     pebbleMaterials[i % pebbleMaterials.length]
                 );
-                const size = 0.12 + Math.random() * 0.22;
+                const size = 0.16 + Math.random() * 0.30;
                 pebble.scale.set(size * (1.15 + Math.random() * 0.8) * 1.5, size * 0.34 * 1.5, size * (0.8 + Math.random() * 0.7) * 1.5);
                 const angle = Math.random() * Math.PI * 2;
                 const radius = 8 + Math.random() * 78;
@@ -315,22 +321,34 @@
                 group.name = name;
                 group.userData.isSeabedLife = true;
                 group.userData.baseY = floorY;
+                group.userData.baseX = p[0];
+                group.userData.baseZ = p[2];
+                group.userData.motionPhase = Math.random() * Math.PI * 2;
+                group.userData.motionKind = name.includes('Goby') ? 'fish' : name.includes('Starfish') ? 'starfish' : 'crab';
                 scene.add(group);
+                seabedAnimatedObjects.push(group);
             }
             // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
             // のぞいた直後に4種類を見つけられるよう、代表個体だけ初期視点の近くへ。
             // 追加のハゼは広い砂地の別の場所に自然に散らす。
             placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68, [18, 0]);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 22, 70);
             placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70, [24, -3]);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 24, 72);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 24, 72);
             placeCreature(makeGoby(), 'Seabed-Goby', 22, 74, [20, 4]);
             placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
+            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
+            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
             placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72, [26, 2]);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 20, 72);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 20, 72);
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 14; i++) {
+            for (let i = 0; i < 26; i++) {
                 const shell = new THREE.Group();
                 const p = randomFloorPoint(12, 78);
-                const size = 0.12 + Math.random() * 0.16;
+                const size = 0.17 + Math.random() * 0.19;
                 addEllipsoid(shell, sphereGeo, shellMat[i % shellMat.length], [0, size * 0.36, 0], [size * 0.78, size * 0.48, size * 1.15]);
                 const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.38, size * 0.72, 8), shellMat[(i + 1) % shellMat.length]);
                 tip.position.set(0, size * 0.52, size * 0.76);
@@ -346,31 +364,47 @@
                 scene.add(shell);
             }
 
-            // 海草：小さな群落を数か所だけ。葉は細い曲線でゆるく湾曲させる。
-            for (let patch = 0; patch < 5; patch++) {
-                const p = randomFloorPoint(24, 76);
+            // 海藻：細い管ではなく、幅と先細りを持つ薄い帯状の葉。
+            // 群落ごとに葉数・高さ・色・向きを変え、砂地に自然な密度を作る。
+            for (let patch = 0; patch < 17; patch++) {
+                const p = randomFloorPoint(15, 76);
                 const clump = new THREE.Group();
-                const leaves = 4 + Math.floor(Math.random() * 4);
+                const leaves = 6 + Math.floor(Math.random() * 5);
+                const palette = [creatureMats.seaweed, creatureMats.seaweedLight, mat(0x405f50, 0.94), mat(0x71806a, 0.92)];
                 for (let i = 0; i < leaves; i++) {
                     const angle = Math.random() * Math.PI * 2;
-                    const height = 0.32 + Math.random() * 0.55;
-                    const bend = (Math.random() - 0.5) * 0.38;
-                    const curve = new THREE.QuadraticBezierCurve3(
-                        new THREE.Vector3(0, 0.02, 0),
-                        new THREE.Vector3(Math.cos(angle) * bend, height * 0.6, Math.sin(angle) * bend),
-                        new THREE.Vector3(Math.cos(angle) * (0.16 + bend), height, Math.sin(angle) * (0.16 + bend))
-                    );
-                    clump.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.018, 5, false), i % 3 ? creatureMats.seaweed : creatureMats.seaweedLight));
+                    const height = (0.55 + Math.random() * 0.72) * (i < 2 ? 0.82 : 1.0);
+                    const width = 0.12 + Math.random() * 0.12;
+                    const bend = (Math.random() - 0.5) * 0.48;
+                    const leafPivot = new THREE.Group();
+                    const shape = new THREE.Shape();
+                    shape.moveTo(0, 0);
+                    shape.bezierCurveTo(-width * 0.32, height * 0.22, -width * 0.72 + bend * 0.35, height * 0.68, bend, height);
+                    shape.quadraticCurveTo(width * 0.22 + bend, height * 0.78, width * 0.48, height * 0.48);
+                    shape.quadraticCurveTo(width * 0.18, height * 0.18, 0, 0);
+                    const leaf = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), palette[i % palette.length]);
+                    leaf.material.side = THREE.DoubleSide;
+                    leaf.position.z = (Math.random() - 0.5) * 0.05;
+                    leafPivot.rotation.y = angle;
+                    leafPivot.rotation.z = (Math.random() - 0.5) * 0.22;
+                    leafPivot.add(leaf);
+                    leafPivot.userData.swayPhase = Math.random() * Math.PI * 2;
+                    leafPivot.userData.swayAmount = 0.10 + Math.random() * 0.12;
+                    clump.add(leafPivot);
                 }
                 clump.scale.setScalar(1.5);
                 clump.position.set(p[0], floorY, p[2]);
                 clump.rotation.y = Math.random() * Math.PI * 2;
                 clump.name = 'Seabed-Seagrass';
+                clump.userData.motionKind = 'seaweed';
+                clump.userData.motionPhase = Math.random() * Math.PI * 2;
+                clump.userData.baseRotationZ = (Math.random() - 0.5) * 0.08;
                 scene.add(clump);
+                seabedAnimatedObjects.push(clump);
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 2; i++) {
+            for (let i = 0; i < 3; i++) {
                 const p = randomFloorPoint(28, 72);
                 const length = 0.9 + Math.random() * 1.0;
                 const wood = new THREE.Group();
@@ -389,6 +423,38 @@
                 wood.rotation.y = Math.random() * Math.PI * 2;
                 wood.name = 'Seabed-Driftwood';
                 scene.add(wood);
+            }
+        }
+
+
+        // 海底の生き物と海藻に、個体差のある穏やかな動きを与える。
+        function updateSeabedMotion(time) {
+            if (!seabedAnimatedObjects || !seabedAnimatedObjects.length) return;
+            for (const object of seabedAnimatedObjects) {
+                const data = object.userData || {};
+                const phase = data.motionPhase || 0;
+                if (data.motionKind === 'seaweed') {
+                    object.rotation.z = (data.baseRotationZ || 0) + Math.sin(time * 0.72 + phase) * 0.075;
+                    object.rotation.x = Math.cos(time * 0.58 + phase * 1.3) * 0.045;
+                    object.children.forEach((leaf, index) => {
+                        const leafPhase = leaf.userData.swayPhase || index;
+                        const amount = leaf.userData.swayAmount || 0.12;
+                        leaf.rotation.z = Math.sin(time * 0.92 + leafPhase) * amount;
+                        leaf.rotation.x = Math.cos(time * 0.68 + leafPhase * 0.8) * amount * 0.28;
+                    });
+                } else if (data.motionKind === 'fish') {
+                    object.position.x = data.baseX + Math.sin(time * 0.48 + phase) * 0.24;
+                    object.position.z = data.baseZ + Math.cos(time * 0.38 + phase) * 0.16;
+                    object.position.y = data.baseY + 0.025 + Math.sin(time * 2.2 + phase) * 0.045;
+                    object.rotation.y += Math.sin(time * 0.5 + phase) * 0.0008;
+                } else if (data.motionKind === 'crab') {
+                    object.position.x = data.baseX + Math.sin(time * 0.34 + phase) * 0.09;
+                    object.position.z = data.baseZ + Math.cos(time * 0.29 + phase) * 0.07;
+                    object.position.y = data.baseY + Math.max(0, Math.sin(time * 3.0 + phase)) * 0.018;
+                    object.rotation.y += Math.sin(time * 0.42 + phase) * 0.00045;
+                } else if (data.motionKind === 'starfish') {
+                    object.rotation.y += Math.sin(time * 0.18 + phase) * 0.00012;
+                }
             }
         }
 
