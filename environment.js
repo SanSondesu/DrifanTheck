@@ -1182,6 +1182,16 @@
                 }
             }
 
-            controls.update(); 
+            if (water.material.uniforms.uSeabedReveal) {
+                const revealTarget = isSeabedViewActive ? 1 : 0;
+                const currentReveal = water.material.uniforms.uSeabedReveal.value;
+                water.material.uniforms.uSeabedReveal.value += (revealTarget - currentReveal)
+                    * (1 - Math.pow(0.0015, deltaSeconds));
+            }
+            controls.update();
+            if (isSeabedViewActive) {
+                applySeabedCameraBounds();
+                controls.update();
+            }
             renderer.render(scene, camera);
         }
