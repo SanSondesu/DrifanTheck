@@ -145,86 +145,73 @@
                 return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
             };
 
-            // ホンヤドカリ系：殻に巻き込まれた腹部、眼柄、触角、左右差のあるハサミ脚を作る。
+            // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
             function makeHermitCrab() {
                 const g = new THREE.Group();
-                const shell = addEllipsoid(g, sphereGeo, creatureMats.shell, [0, 0.25, 0.16], [0.48, 0.39, 0.62], [0.12, 0.08, -0.12]);
-                shell.material = creatureMats.shell;
-                addEllipsoid(g, sphereGeo, creatureMats.shellLight, [-0.04, 0.42, 0.22], [0.39, 0.29, 0.49], [0.1, 0.08, -0.12]);
-                // 殻の成長線を細い曲線で控えめに描く。
-                for (let k = 0; k < 4; k++) {
-                    const z = -0.08 + k * 0.16;
-                    const curve = new THREE.QuadraticBezierCurve3(
-                        new THREE.Vector3(-0.29, 0.39 + k * 0.018, z),
-                        new THREE.Vector3(0, 0.68 + k * 0.012, z + 0.03),
-                        new THREE.Vector3(0.29, 0.39 + k * 0.018, z)
-                    );
-                    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.009, 5, false), creatureMats.shellDark));
-                }
-                addEllipsoid(g, sphereGeo, creatureMats.shellDark, [0, 0.15, -0.34], [0.24, 0.19, 0.2]);
-                // 頭胸部と左右の眼柄
-                addEllipsoid(g, sphereGeo, creatureMats.leg, [0, 0.2, -0.48], [0.27, 0.19, 0.25]);
+                addEllipsoid(g, sphereGeo, creatureMats.shell, [0, 0.31, 0.18], [0.48, 0.43, 0.52], [0.08, 0.05, -0.10]);
+                addEllipsoid(g, sphereGeo, creatureMats.shellLight, [-0.04, 0.46, 0.22], [0.36, 0.30, 0.40], [0.08, 0.05, -0.10]);
+                const spiral = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 28), creatureMats.shellDark);
+                spiral.position.set(0.02, 0.52, 0.57);
+                spiral.rotation.x = 0.35;
+                g.add(spiral);
+                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.19, -0.30], [0.27, 0.19, 0.24]);
+                const animatedLimbs = [];
                 for (const side of [-1, 1]) {
-                    addSegment(g, [side * 0.12, 0.28, -0.58], [side * 0.16, 0.47, -0.69], 0.035, creatureMats.leg);
-                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.16, 0.49, -0.70], [0.052, 0.052, 0.052]);
-                    // 触角2対
-                    const antenna = new THREE.QuadraticBezierCurve3(
-                        new THREE.Vector3(side * 0.09, 0.34, -0.66),
-                        new THREE.Vector3(side * 0.2, 0.46, -0.82),
-                        new THREE.Vector3(side * 0.28, 0.36, -0.92)
+                    addEllipsoid(g, smallSphereGeo, creatureMats.leg, [side * 0.14, 0.37, -0.47], [0.065, 0.105, 0.065]);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.14, 0.43, -0.515], [0.052, 0.057, 0.045]);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.shellLight, [side * 0.155, 0.45, -0.55], [0.014, 0.016, 0.012]);
+                    const antennaCurve = new THREE.QuadraticBezierCurve3(
+                        new THREE.Vector3(side * 0.09, 0.32, -0.49),
+                        new THREE.Vector3(side * 0.17, 0.40, -0.59),
+                        new THREE.Vector3(side * 0.22, 0.34, -0.62)
                     );
-                    g.add(new THREE.Mesh(new THREE.TubeGeometry(antenna, 8, 0.009, 4, false), creatureMats.shellLight));
-                    // 歩脚は殻の左右から4本ずつ見えるように配置
+                    g.add(new THREE.Mesh(new THREE.TubeGeometry(antennaCurve, 7, 0.012, 5, false), creatureMats.shellLight));
                     for (let leg = 0; leg < 2; leg++) {
-                        const z = -0.46 + leg * 0.24;
-                        addSegment(g, [side * 0.19, 0.17, z], [side * 0.39, 0.10, z - 0.04], 0.045, creatureMats.leg);
-                        addSegment(g, [side * 0.39, 0.10, z - 0.04], [side * 0.52, 0.035, z - 0.12], 0.031, creatureMats.leg);
+                        const z = -0.22 + leg * 0.23;
+                        const limb = addEllipsoid(g, sphereGeo, creatureMats.leg,
+                            [side * 0.36, 0.105, z], [0.19, 0.075, 0.105], [0, 0, side * -0.18]);
+                        animatedLimbs.push(limb);
                     }
-                    // ハサミ脚。片側を少し大きくしてホンヤドカリらしい非対称性を出す。
-                    const clawScale = side === 1 ? 1.0 : 0.72;
-                    addSegment(g, [side * 0.18, 0.22, -0.60], [side * 0.34, 0.17, -0.79], 0.055, creatureMats.shellLight);
-                    addEllipsoid(g, sphereGeo, creatureMats.shellLight, [side * 0.39, 0.15, -0.82], [0.105 * clawScale, 0.09 * clawScale, 0.13 * clawScale]);
-                    addEllipsoid(g, sphereGeo, creatureMats.shellDark, [side * 0.39, 0.15, -0.92], [0.035, 0.035, 0.08]);
+                    addEllipsoid(g, sphereGeo, creatureMats.shellLight,
+                        [side * 0.34, 0.19, -0.43], [side === 1 ? 0.15 : 0.115, 0.13, 0.13]);
+                    addEllipsoid(g, sphereGeo, creatureMats.shellDark,
+                        [side * 0.34, 0.13, -0.53], [0.045, 0.035, 0.035]);
                 }
-                g.userData.limbMeshes = g.children.filter(child => child.geometry && child.geometry.type === 'CylinderGeometry');
-                g.scale.setScalar((0.72 + Math.random() * 0.18) * 1.5);
+                g.userData.limbMeshes = animatedLimbs;
+                g.scale.setScalar((0.82 + Math.random() * 0.16) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
 
-            // イソガニ：平たい四角形寄りの甲羅、左右のハサミ、4対の歩脚。
+            // デフォルメした小型カニ：横幅のある丸い甲羅、短いぷっくり脚、丸いハサミ。
             function makeShoreCrab() {
                 const g = new THREE.Group();
-                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.16, 0], [0.48, 0.16, 0.39]);
-                // 甲羅の縁を暗くし、青緑・紫の微細な斑点を置く。
-                addEllipsoid(g, sphereGeo, creatureMats.crabDark, [0, 0.145, 0], [0.49, 0.105, 0.40]);
-                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.205, 0], [0.43, 0.105, 0.34]);
-                for (let i = 0; i < 18; i++) {
-                    const angle = Math.random() * Math.PI * 2;
-                    const radius = 0.12 + Math.random() * 0.25;
-                    addEllipsoid(g, smallSphereGeo, creatureMats.crabSpot,
-                        [Math.cos(angle) * radius, 0.29, Math.sin(angle) * radius * 0.72],
-                        [0.018 + Math.random() * 0.018, 0.008, 0.018 + Math.random() * 0.012]);
-                }
+                addEllipsoid(g, sphereGeo, creatureMats.crabDark, [0, 0.17, 0], [0.52, 0.19, 0.40]);
+                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.22, -0.015], [0.48, 0.20, 0.37]);
+                addEllipsoid(g, sphereGeo, creatureMats.crabSpot, [0, 0.31, -0.08], [0.31, 0.045, 0.20]);
+                const animatedLimbs = [];
                 for (const side of [-1, 1]) {
-                    // 眼柄
-                    addSegment(g, [side * 0.22, 0.22, -0.28], [side * 0.25, 0.32, -0.38], 0.025, creatureMats.leg);
-                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.25, 0.34, -0.39], [0.035, 0.035, 0.035]);
-                    // 歩脚4本を左右に放射
-                    for (let i = 0; i < 4; i++) {
-                        const z = -0.22 + i * 0.15;
-                        const spread = 0.55 + (i === 0 || i === 3 ? 0.05 : 0);
-                        addSegment(g, [side * 0.35, 0.15, z], [side * spread, 0.095, z + (i - 1.5) * 0.12], 0.038, creatureMats.leg);
-                        addSegment(g, [side * spread, 0.095, z + (i - 1.5) * 0.12], [side * (spread + 0.12), 0.035, z + (i - 1.5) * 0.17], 0.027, creatureMats.leg);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.leg, [side * 0.20, 0.34, -0.29], [0.065, 0.09, 0.06]);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.20, 0.385, -0.33], [0.046, 0.05, 0.04]);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.shellLight, [side * 0.212, 0.402, -0.365], [0.013, 0.014, 0.012]);
+                    for (let leg = 0; leg < 3; leg++) {
+                        const z = -0.12 + leg * 0.18;
+                        const limb = addEllipsoid(g, sphereGeo, creatureMats.leg,
+                            [side * 0.48, 0.105, z], [0.16, 0.065, 0.075], [0, 0, side * (leg - 1) * 0.12]);
+                        animatedLimbs.push(limb);
                     }
-                    // ハサミ脚
-                    addSegment(g, [side * 0.27, 0.19, -0.24], [side * 0.48, 0.13, -0.47], 0.05, creatureMats.crab);
-                    addEllipsoid(g, sphereGeo, creatureMats.crab, [side * 0.55, 0.13, -0.49], [0.105, 0.075, 0.13]);
-                    addSegment(g, [side * 0.55, 0.13, -0.56], [side * 0.55, 0.11, -0.68], 0.025, creatureMats.crabDark);
-                    addSegment(g, [side * 0.55, 0.13, -0.42], [side * 0.55, 0.11, -0.31], 0.025, creatureMats.crabDark);
+                    addEllipsoid(g, sphereGeo, creatureMats.crab, [side * 0.43, 0.20, -0.29], [0.13, 0.075, 0.12]);
+                    addEllipsoid(g, sphereGeo, creatureMats.crabSpot, [side * 0.57, 0.22, -0.36], [0.14, 0.12, 0.13]);
+                    addEllipsoid(g, sphereGeo, creatureMats.shellLight, [side * 0.61, 0.25, -0.455], [0.055, 0.045, 0.035]);
                 }
-                g.userData.limbMeshes = g.children.filter(child => child.geometry && child.geometry.type === 'CylinderGeometry');
-                g.scale.setScalar((0.78 + Math.random() * 0.16) * 1.5);
+                for (let i = 0; i < 9; i++) {
+                    const x = (Math.random() - 0.5) * 0.54;
+                    const z = (Math.random() - 0.5) * 0.38;
+                    addEllipsoid(g, smallSphereGeo, creatureMats.crabSpot,
+                        [x, 0.395 - Math.abs(x) * 0.10, z], [0.018, 0.009, 0.018]);
+                }
+                g.userData.limbMeshes = animatedLimbs;
+                g.scale.setScalar((0.88 + Math.random() * 0.16) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
@@ -449,14 +436,14 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 19; patch++) {
+            for (let patch = 0; patch < 42; patch++) {
                 const p = randomFloorPoint(13, 75);
                 const clump = new THREE.Group();
-                const typeRoll = patch % 5;
+                const typeRoll = patch % 7;
                 let type;
                 if (typeRoll === 0) type = 'runner';       // 横に長く流れる
-                else if (typeRoll === 1) type = 'long';    // 長くゆるく傾く
-                else if (typeRoll <= 3) type = 'turf';     // 短い芝状の群生地
+                else if (typeRoll === 1 || typeRoll === 2) type = 'long';    // 長くゆるく傾く
+                else if (typeRoll <= 5) type = 'turf';     // 広い短い芝状の群生地
                 else type = 'mixed';                       // 中くらいの葉を混ぜる
 
                 if (type === 'runner') {
@@ -471,22 +458,22 @@
                         clump.add(leaf);
                     }
                 } else if (type === 'long') {
-                    const count = 3 + Math.floor(Math.random() * 3);
+                    const count = 5 + Math.floor(Math.random() * 4);
                     for (let i = 0; i < count; i++) {
-                        const leaf = makeRibbonLeaf(2.6 + Math.random() * 2.6, 0.20 + Math.random() * 0.22,
+                        const leaf = makeRibbonLeaf(3.0 + Math.random() * 3.2, 0.22 + Math.random() * 0.26,
                             Math.random() * 6.28, 0.34 + Math.random() * 0.3, false, patch + i);
                         leaf.rotation.z += (Math.random() - 0.5) * 0.7;
                         leaf.rotation.x = (Math.random() - 0.5) * 0.25;
                         clump.add(leaf);
                     }
                 } else {
-                    const count = type === 'turf' ? 17 + Math.floor(Math.random() * 13) : 8 + Math.floor(Math.random() * 7);
+                    const count = type === 'turf' ? 42 + Math.floor(Math.random() * 35) : 12 + Math.floor(Math.random() * 10);
                     for (let i = 0; i < count; i++) {
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = type === 'turf' ? Math.random() * 0.72 : Math.random() * 0.48;
+                        const radius = type === 'turf' ? Math.random() * 2.15 : Math.random() * 0.72;
                         const leaf = makeRibbonLeaf(
-                            type === 'turf' ? 0.34 + Math.random() * 0.62 : 1.0 + Math.random() * 1.65,
-                            type === 'turf' ? 0.075 + Math.random() * 0.10 : 0.12 + Math.random() * 0.17,
+                            type === 'turf' ? 0.38 + Math.random() * 0.72 : 1.15 + Math.random() * 1.9,
+                            type === 'turf' ? 0.085 + Math.random() * 0.12 : 0.14 + Math.random() * 0.19,
                             Math.random() * 6.28,
                             type === 'turf' ? 0.07 + Math.random() * 0.10 : 0.18 + Math.random() * 0.24,
                             false, patch + i
