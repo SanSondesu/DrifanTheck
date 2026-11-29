@@ -124,6 +124,12 @@ body {
                 padding: 8px 14px;
                 font-size: 0.8rem;
             }
+            #seabed-view-btn {
+                top: 108px;
+                right: 15px;
+                padding: 7px 13px;
+                font-size: 0.76rem;
+            }
             #notebook-container {
                 padding: 20px 20px !important;
                 width: 90% !important;
@@ -368,6 +374,27 @@ body {
             background: linear-gradient(135deg, #5c3b24 0%, #3e2414 100%);
             box-shadow: 0 6px 20px rgba(0,0,0,0.6), inset 0 0 15px rgba(212, 175, 55, 0.3);
             transform: translateY(-2px);
+        }
+
+        #seabed-view-btn {
+            position: absolute;
+            top: 120px;
+            right: 20px;
+            z-index: 50;
+            pointer-events: auto;
+            padding: 9px 20px;
+            border-radius: 24px;
+            font-family: 'Klee One', cursive;
+            letter-spacing: 2px;
+            color: #f4ead8;
+            border: 1px solid rgba(198, 218, 219, .72);
+            background: linear-gradient(135deg, rgba(62, 112, 126, .78), rgba(25, 53, 70, .72));
+            box-shadow: 0 4px 16px rgba(0,0,0,.32), inset 0 0 12px rgba(210,235,235,.13);
+            backdrop-filter: blur(8px);
+        }
+        #seabed-view-btn:hover,
+        #seabed-view-btn[aria-pressed="true"] {
+            background: linear-gradient(135deg, rgba(91, 145, 153, .9), rgba(38, 79, 94, .9));
         }
 
         .hidden-ui {
