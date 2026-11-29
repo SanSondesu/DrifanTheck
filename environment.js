@@ -827,6 +827,7 @@
             const frameScale = deltaSeconds * 60;
             const time = now * 0.001;
             const nowMs = now;
+            if (typeof updateSeabedMotion === 'function') updateSeabedMotion(time);
             const currentWaterLevel = water ? water.position.y : 0;
             const waterLevelDelta = currentWaterLevel - lastKnownWaterLevel;
             lastKnownWaterLevel = currentWaterLevel;
