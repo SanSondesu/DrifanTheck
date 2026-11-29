@@ -186,6 +186,7 @@
                     addEllipsoid(g, sphereGeo, creatureMats.shellLight, [side * 0.39, 0.15, -0.82], [0.105 * clawScale, 0.09 * clawScale, 0.13 * clawScale]);
                     addEllipsoid(g, sphereGeo, creatureMats.shellDark, [side * 0.39, 0.15, -0.92], [0.035, 0.035, 0.08]);
                 }
+                g.userData.limbMeshes = g.children.filter(child => child.geometry && child.geometry.type === 'CylinderGeometry');
                 g.scale.setScalar((0.72 + Math.random() * 0.18) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
@@ -222,6 +223,7 @@
                     addSegment(g, [side * 0.55, 0.13, -0.56], [side * 0.55, 0.11, -0.68], 0.025, creatureMats.crabDark);
                     addSegment(g, [side * 0.55, 0.13, -0.42], [side * 0.55, 0.11, -0.31], 0.025, creatureMats.crabDark);
                 }
+                g.userData.limbMeshes = g.children.filter(child => child.geometry && child.geometry.type === 'CylinderGeometry');
                 g.scale.setScalar((0.78 + Math.random() * 0.16) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
@@ -275,6 +277,7 @@
                 g.add(tail);
                 // 腹びれは左右が寄った小さな吸盤状
                 addEllipsoid(g, sphereGeo, creatureMats.fishLight, [0, 0.075, -0.18], [0.105, 0.025, 0.13]);
+                g.userData.finMeshes = g.children.filter(child => child.geometry && child.geometry.type === 'ShapeGeometry');
                 g.scale.setScalar((0.78 + Math.random() * 0.12) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
@@ -595,6 +598,16 @@
                     object.position.z = data.baseZ + Math.cos(time * 0.19 + phase) * 0.34;
                     object.position.y = data.baseY + Math.max(0, stride) * 0.035;
                     object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.27 + phase) * 0.13;
+                    (data.limbMeshes || []).forEach((limb, index) => {
+                        const limbBase = limb.userData.baseGaitRotation || limb.rotation.z;
+                        limb.userData.baseGaitRotation = limbBase;
+                        limb.rotation.z = limbBase + Math.sin(time * 3.1 + phase + index * 0.9) * 0.10;
+                    });
+                } else if (data.motionKind === 'fish') {
+                    (data.finMeshes || []).forEach((fin, index) => {
+                        fin.rotation.y = Math.sin(time * 3.2 + phase + index * 0.7) * 0.13;
+                        fin.rotation.z = Math.cos(time * 2.8 + phase + index * 0.6) * 0.07;
+                    });
                 } else if (data.motionKind === 'starfish') {
                     // ヒトデは移動量を小さく保ち、腕のある体全体がゆっくり向きを変える。
                     object.position.x = data.baseX + Math.sin(time * 0.12 + phase) * 0.08;
