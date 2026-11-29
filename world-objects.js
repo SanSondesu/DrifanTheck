@@ -590,6 +590,10 @@
                     object.position.y = data.baseY + 0.10 + Math.sin(time * 1.7 + phase) * 0.085;
                     object.rotation.y = (data.baseRotationY || 0) + Math.cos(time * 0.31 + phase) * 0.16;
                     object.rotation.z = Math.sin(time * 0.62 + phase) * 0.045;
+                    (data.finMeshes || []).forEach((fin, index) => {
+                        fin.rotation.y = Math.sin(time * 3.2 + phase + index * 0.7) * 0.13;
+                        fin.rotation.z = Math.cos(time * 2.8 + phase + index * 0.6) * 0.07;
+                    });
                 } else if (data.motionKind === 'crab') {
                     // カニ類は横歩きの短い移動と停止を繰り返す。
                     const step = Math.sin(time * 0.22 + phase);
@@ -602,11 +606,6 @@
                         const limbBase = limb.userData.baseGaitRotation || limb.rotation.z;
                         limb.userData.baseGaitRotation = limbBase;
                         limb.rotation.z = limbBase + Math.sin(time * 3.1 + phase + index * 0.9) * 0.10;
-                    });
-                } else if (data.motionKind === 'fish') {
-                    (data.finMeshes || []).forEach((fin, index) => {
-                        fin.rotation.y = Math.sin(time * 3.2 + phase + index * 0.7) * 0.13;
-                        fin.rotation.z = Math.cos(time * 2.8 + phase + index * 0.6) * 0.07;
                     });
                 } else if (data.motionKind === 'starfish') {
                     // ヒトデは移動量を小さく保ち、腕のある体全体がゆっくり向きを変える。
