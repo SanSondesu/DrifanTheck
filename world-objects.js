@@ -244,8 +244,8 @@
                     finShape.quadraticCurveTo(side * 0.30, 0.10, side * 0.42, -0.16);
                     finShape.quadraticCurveTo(side * 0.18, -0.12, 0, 0);
                     const fin = new THREE.Mesh(new THREE.ShapeGeometry(finShape), creatureMats.fin);
-                    fin.position.set(side * 0.12, 0.17, -0.08);
-                    fin.rotation.x = -Math.PI / 2;
+                    fin.position.set(side * 0.16, 0.17, -0.08);
+                    fin.rotation.y = side * Math.PI / 2;
                     g.add(fin);
                 }
                 // 2つの背びれ（前方は低く、後方は長め）
@@ -256,7 +256,6 @@
                     shape.lineTo(-finData.len * 0.5, 0);
                     const fin = new THREE.Mesh(new THREE.ShapeGeometry(shape), creatureMats.fin);
                     fin.position.set(0, 0.30, finData.z);
-                    fin.rotation.x = -Math.PI / 2;
                     g.add(fin);
                 }
                 // 尾びれ
@@ -267,7 +266,6 @@
                 tailShape.quadraticCurveTo(0.24, 0.12, 0, 0);
                 const tail = new THREE.Mesh(new THREE.ShapeGeometry(tailShape), creatureMats.fin);
                 tail.position.set(0, 0.18, 0.55);
-                tail.rotation.x = -Math.PI / 2;
                 g.add(tail);
                 // 腹びれは左右が寄った小さな吸盤状
                 addEllipsoid(g, sphereGeo, creatureMats.fishLight, [0, 0.075, -0.18], [0.105, 0.025, 0.13]);
@@ -318,13 +316,13 @@
                 scene.add(group);
             }
             // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
-            for (let i = 0; i < 3; i++) placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68);
-            for (let i = 0; i < 2; i++) placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70);
-            for (let i = 0; i < 3; i++) placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
-            for (let i = 0; i < 2; i++) placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70);
+            for (let i = 0; i < 2; i++) placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72);
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 20; i++) {
+            for (let i = 0; i < 14; i++) {
                 const shell = new THREE.Group();
                 const p = randomFloorPoint(12, 78);
                 const size = 0.12 + Math.random() * 0.16;
@@ -343,7 +341,7 @@
             }
 
             // 海草：小さな群落を数か所だけ。葉は細い曲線でゆるく湾曲させる。
-            for (let patch = 0; patch < 7; patch++) {
+            for (let patch = 0; patch < 5; patch++) {
                 const p = randomFloorPoint(24, 76);
                 const clump = new THREE.Group();
                 const leaves = 4 + Math.floor(Math.random() * 4);
@@ -365,7 +363,7 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 3; i++) {
+            for (let i = 0; i < 2; i++) {
                 const p = randomFloorPoint(28, 72);
                 const length = 0.9 + Math.random() * 1.0;
                 const wood = new THREE.Group();
