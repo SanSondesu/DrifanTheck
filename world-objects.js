@@ -436,7 +436,7 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 42; patch++) {
+            for (let patch = 0; patch < 28; patch++) {
                 const p = randomFloorPoint(13, 75);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
@@ -447,9 +447,9 @@
                 else type = 'mixed';                       // 中くらいの葉を混ぜる
 
                 if (type === 'runner') {
-                    const count = 2 + Math.floor(Math.random() * 3);
+                    const count = 3 + Math.floor(Math.random() * 3);
                     for (let i = 0; i < count; i++) {
-                        const length = 3.8 + Math.random() * 3.8;
+                        const length = 5.0 + Math.random() * 4.8;
                         const width = 0.22 + Math.random() * 0.28;
                         const leaf = makeRibbonLeaf(length, width, Math.random() * 6.28, 0.20 + Math.random() * 0.24, true, patch + i);
                         leaf.position.x = (Math.random() - 0.5) * 0.65;
@@ -467,10 +467,10 @@
                         clump.add(leaf);
                     }
                 } else {
-                    const count = type === 'turf' ? 42 + Math.floor(Math.random() * 35) : 12 + Math.floor(Math.random() * 10);
+                    const count = type === 'turf' ? 26 + Math.floor(Math.random() * 15) : 10 + Math.floor(Math.random() * 7);
                     for (let i = 0; i < count; i++) {
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = type === 'turf' ? Math.random() * 2.15 : Math.random() * 0.72;
+                        const radius = type === 'turf' ? Math.random() * 2.7 : Math.random() * 0.82;
                         const leaf = makeRibbonLeaf(
                             type === 'turf' ? 0.38 + Math.random() * 0.72 : 1.15 + Math.random() * 1.9,
                             type === 'turf' ? 0.085 + Math.random() * 0.12 : 0.14 + Math.random() * 0.19,
