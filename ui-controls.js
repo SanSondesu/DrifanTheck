@@ -7,6 +7,14 @@
                 document.getElementById('compose-container').style.display = 'flex';
             });
             
+            const seabedViewBtn = document.getElementById('seabed-view-btn');
+            if (seabedViewBtn) seabedViewBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                initAudio();
+                setSeabedView(!isSeabedViewActive);
+                resetUITimer();
+            });
+
             const notebookBtn = document.getElementById('notebook-btn');
             if (notebookBtn) notebookBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
