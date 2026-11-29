@@ -51,7 +51,7 @@
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
             // 岩の下端が砂に少し沈み込むよう、海底を約0.65上げる。
-            const seabedHeight = -4.17;
+            const seabedHeight = -3.92;
             seabed.position.y = seabedHeight;
             seabed.receiveShadow = false;
             scene.add(seabed);
@@ -151,6 +151,8 @@
 
             rock = new THREE.Mesh(geometry, material);
             rock.position.set(0, 1.4, 0);
+            // 砂地との接地面に厚みを持たせ、少し埋まって見えるよう全体を控えめに拡大。
+            rock.scale.setScalar(1.06);
             // 太陽光による投影影は使わず、岩肌そのものの陰影と色むらを残す
             rock.castShadow = false;
             rock.receiveShadow = false;
