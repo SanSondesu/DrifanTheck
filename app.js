@@ -291,25 +291,27 @@ let scene, camera, renderer, water, sky;
 
                 const positionPattern = /vec4\(\s*position\s*,\s*1\.0\s*\)/g;
                 const positionCalls = shader.vertexShader.match(positionPattern) || [];
-                if (positionCalls.length < 2) {
-                    console.error('DrifanTheck: water vertex shader layout changed; geometric waves were not applied.', positionCalls.length);
-                    return;
+                if (positionCalls.length >= 2) {
+                    shader.vertexShader = shader.vertexShader.replace(
+                        positionPattern,
+                        'vec4( displacedPosition, 1.0 )'
+                    );
+                } else {
+                    // 波の頂点シェーダー構成が変わっても、透明化処理まで中断しない。
+                    console.warn('DrifanTheck: geometric wave injection skipped; continuing water transparency.', positionCalls.length);
                 }
-                shader.vertexShader = shader.vertexShader.replace(
-                    positionPattern,
-                    'vec4( displacedPosition, 1.0 )'
-                );
 
+                // Water.js は ShaderMaterial。最終出力の alpha を直接制御する。
                 shader.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
                 shader.fragmentShader = 'uniform float uSeabedReveal;\n' + shader.fragmentShader;
                 const waterOutputPattern = /gl_FragColor\s*=\s*vec4\(\s*color\s*,\s*1\.0\s*\)\s*;/;
                 if (waterOutputPattern.test(shader.fragmentShader)) {
                     shader.fragmentShader = shader.fragmentShader.replace(
                         waterOutputPattern,
-                        'gl_FragColor = vec4( color, mix( 1.0, 0.10, uSeabedReveal ) );'
+                        'gl_FragColor = vec4( color, mix( 1.0, 0.035, uSeabedReveal ) );'
                     );
                 } else {
-                    console.error('DrifanTheck: water fragment output changed; seabed transparency could not be attached.');
+                    console.error('DrifanTheck: water fragment output did not match; transparency injection failed.');
                 }
             };
             water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v5-water-opacity-only';
