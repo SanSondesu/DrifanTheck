@@ -80,7 +80,309 @@
                 pebble.rotation.y = Math.random() * Math.PI * 2;
                 pebble.rotation.z = (Math.random() - 0.5) * 0.12;
                 pebble.name = 'SeabedPebble';
+
                 scene.add(pebble);
+            }
+
+            // 海底の生き物・漂着物。透明化モードで見えることを前提に、
+            // 砂面に接する小さなスケールで配置する。
+            const floorY = seabedHeight + 0.035;
+            const mat = (color, roughness = 0.82, extra = {}) =>
+                new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+            const shellMat = [
+                mat(0x8f7963, 0.9), mat(0xb4a18a, 0.92), mat(0x6f6258, 0.9)
+            ];
+            const sandPebbleMat = [mat(0x8d8b80), mat(0x6d7778), mat(0xb2a58f)];
+            const creatureMats = {
+                shell: mat(0x8a7057, 0.9),
+                shellLight: mat(0xb39a79, 0.88),
+                shellDark: mat(0x51483f, 0.95),
+                crab: mat(0x52675f, 0.82),
+                crabDark: mat(0x354b49, 0.86),
+                crabSpot: mat(0x9a8278, 0.9),
+                leg: mat(0x78645b, 0.88),
+                fish: mat(0x887b65, 0.88),
+                fishLight: mat(0xb5a78d, 0.84),
+                fin: mat(0x9b907c, 0.78, { transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+                eye: mat(0x111a1a, 0.25),
+                star: mat(0x9a765e, 0.9),
+                starLight: mat(0xc0a080, 0.9),
+                seaweed: mat(0x536b58, 0.92),
+                seaweedLight: mat(0x77866a, 0.9),
+                wood: mat(0x625344, 0.98),
+                woodLight: mat(0x8a735a, 0.95)
+            };
+            const addEllipsoid = (group, geometry, material, position, scale, rotation) => {
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(position[0], position[1], position[2]);
+                mesh.scale.set(scale[0], scale[1], scale[2]);
+                if (rotation) mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+                group.add(mesh);
+                return mesh;
+            };
+            const sphereGeo = new THREE.SphereGeometry(1, 12, 9);
+            const smallSphereGeo = new THREE.SphereGeometry(1, 8, 6);
+            const addSegment = (group, a, b, radius, material, radial = 7) => {
+                const start = new THREE.Vector3(a[0], a[1], a[2]);
+                const end = new THREE.Vector3(b[0], b[1], b[2]);
+                const delta = new THREE.Vector3().subVectors(end, start);
+                const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius, delta.length(), radial), material);
+                mesh.position.copy(start).add(end).multiplyScalar(0.5);
+                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+                group.add(mesh);
+                addEllipsoid(group, smallSphereGeo, material, b, [radius * 1.08, radius * 1.08, radius * 1.08]);
+                return mesh;
+            };
+            const randomFloorPoint = (minRadius = 14, maxRadius = 76) => {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = minRadius + Math.random() * (maxRadius - minRadius);
+                return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
+            };
+
+            // ホンヤドカリ系：殻に巻き込まれた腹部、眼柄、触角、左右差のあるハサミ脚を作る。
+            function makeHermitCrab() {
+                const g = new THREE.Group();
+                const shell = addEllipsoid(g, sphereGeo, creatureMats.shell, [0, 0.25, 0.16], [0.48, 0.39, 0.62], [0.12, 0.08, -0.12]);
+                shell.material = creatureMats.shell;
+                addEllipsoid(g, sphereGeo, creatureMats.shellLight, [-0.04, 0.42, 0.22], [0.39, 0.29, 0.49], [0.1, 0.08, -0.12]);
+                // 殻の成長線を細い曲線で控えめに描く。
+                for (let k = 0; k < 4; k++) {
+                    const z = -0.08 + k * 0.16;
+                    const curve = new THREE.QuadraticBezierCurve3(
+                        new THREE.Vector3(-0.29, 0.39 + k * 0.018, z),
+                        new THREE.Vector3(0, 0.68 + k * 0.012, z + 0.03),
+                        new THREE.Vector3(0.29, 0.39 + k * 0.018, z)
+                    );
+                    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.009, 5, false), creatureMats.shellDark));
+                }
+                addEllipsoid(g, sphereGeo, creatureMats.shellDark, [0, 0.15, -0.34], [0.24, 0.19, 0.2]);
+                // 頭胸部と左右の眼柄
+                addEllipsoid(g, sphereGeo, creatureMats.leg, [0, 0.2, -0.48], [0.27, 0.19, 0.25]);
+                for (const side of [-1, 1]) {
+                    addSegment(g, [side * 0.12, 0.28, -0.58], [side * 0.16, 0.47, -0.69], 0.035, creatureMats.leg);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.16, 0.49, -0.70], [0.052, 0.052, 0.052]);
+                    // 触角2対
+                    const antenna = new THREE.QuadraticBezierCurve3(
+                        new THREE.Vector3(side * 0.09, 0.34, -0.66),
+                        new THREE.Vector3(side * 0.2, 0.46, -0.82),
+                        new THREE.Vector3(side * 0.28, 0.36, -0.92)
+                    );
+                    g.add(new THREE.Mesh(new THREE.TubeGeometry(antenna, 8, 0.009, 4, false), creatureMats.shellLight));
+                    // 歩脚は殻の左右から4本ずつ見えるように配置
+                    for (let leg = 0; leg < 2; leg++) {
+                        const z = -0.46 + leg * 0.24;
+                        addSegment(g, [side * 0.19, 0.17, z], [side * 0.39, 0.10, z - 0.04], 0.045, creatureMats.leg);
+                        addSegment(g, [side * 0.39, 0.10, z - 0.04], [side * 0.52, 0.035, z - 0.12], 0.031, creatureMats.leg);
+                    }
+                    // ハサミ脚。片側を少し大きくしてホンヤドカリらしい非対称性を出す。
+                    const clawScale = side === 1 ? 1.0 : 0.72;
+                    addSegment(g, [side * 0.18, 0.22, -0.60], [side * 0.34, 0.17, -0.79], 0.055, creatureMats.shellLight);
+                    addEllipsoid(g, sphereGeo, creatureMats.shellLight, [side * 0.39, 0.15, -0.82], [0.105 * clawScale, 0.09 * clawScale, 0.13 * clawScale]);
+                    addEllipsoid(g, sphereGeo, creatureMats.shellDark, [side * 0.39, 0.15, -0.92], [0.035, 0.035, 0.08]);
+                }
+                g.scale.setScalar(0.72 + Math.random() * 0.18);
+                g.rotation.y = Math.random() * Math.PI * 2;
+                return g;
+            }
+
+            // イソガニ：平たい四角形寄りの甲羅、左右のハサミ、4対の歩脚。
+            function makeShoreCrab() {
+                const g = new THREE.Group();
+                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.16, 0], [0.48, 0.16, 0.39]);
+                // 甲羅の縁を暗くし、青緑・紫の微細な斑点を置く。
+                addEllipsoid(g, sphereGeo, creatureMats.crabDark, [0, 0.145, 0], [0.49, 0.105, 0.40]);
+                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.205, 0], [0.43, 0.105, 0.34]);
+                for (let i = 0; i < 18; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 0.12 + Math.random() * 0.25;
+                    addEllipsoid(g, smallSphereGeo, creatureMats.crabSpot,
+                        [Math.cos(angle) * radius, 0.29, Math.sin(angle) * radius * 0.72],
+                        [0.018 + Math.random() * 0.018, 0.008, 0.018 + Math.random() * 0.012]);
+                }
+                for (const side of [-1, 1]) {
+                    // 眼柄
+                    addSegment(g, [side * 0.22, 0.22, -0.28], [side * 0.25, 0.32, -0.38], 0.025, creatureMats.leg);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.25, 0.34, -0.39], [0.035, 0.035, 0.035]);
+                    // 歩脚4本を左右に放射
+                    for (let i = 0; i < 4; i++) {
+                        const z = -0.22 + i * 0.15;
+                        const spread = 0.55 + (i === 0 || i === 3 ? 0.05 : 0);
+                        addSegment(g, [side * 0.35, 0.15, z], [side * spread, 0.095, z + (i - 1.5) * 0.12], 0.038, creatureMats.leg);
+                        addSegment(g, [side * spread, 0.095, z + (i - 1.5) * 0.12], [side * (spread + 0.12), 0.035, z + (i - 1.5) * 0.17], 0.027, creatureMats.leg);
+                    }
+                    // ハサミ脚
+                    addSegment(g, [side * 0.27, 0.19, -0.24], [side * 0.48, 0.13, -0.47], 0.05, creatureMats.crab);
+                    addEllipsoid(g, sphereGeo, creatureMats.crab, [side * 0.55, 0.13, -0.49], [0.105, 0.075, 0.13]);
+                    addSegment(g, [side * 0.55, 0.13, -0.56], [side * 0.55, 0.11, -0.68], 0.025, creatureMats.crabDark);
+                    addSegment(g, [side * 0.55, 0.13, -0.42], [side * 0.55, 0.11, -0.31], 0.025, creatureMats.crabDark);
+                }
+                g.scale.setScalar(0.78 + Math.random() * 0.16);
+                g.rotation.y = Math.random() * Math.PI * 2;
+                return g;
+            }
+
+            // 砂底性の小型ハゼ：前後2基の背びれ、胸びれ、腹びれの吸盤感を表現。
+            function makeGoby() {
+                const g = new THREE.Group();
+                addEllipsoid(g, sphereGeo, creatureMats.fish, [0, 0.18, 0], [0.25, 0.16, 0.62], [0, 0, 0]);
+                addEllipsoid(g, sphereGeo, creatureMats.fishLight, [0, 0.19, -0.18], [0.225, 0.135, 0.40]);
+                // 頭と頬のまだら模様
+                addEllipsoid(g, sphereGeo, creatureMats.fish, [0, 0.17, -0.43], [0.24, 0.16, 0.24]);
+                for (let i = 0; i < 11; i++) {
+                    const x = (Math.random() - 0.5) * 0.32;
+                    const z = -0.25 + Math.random() * 0.65;
+                    addEllipsoid(g, smallSphereGeo, creatureMats.crabDark, [x, 0.29, z],
+                        [0.018, 0.008, 0.025 + Math.random() * 0.018]);
+                }
+                // 目は頭の上寄りで、左右に離す
+                for (const side of [-1, 1]) {
+                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.17, 0.30, -0.48], [0.047, 0.047, 0.047]);
+                    addEllipsoid(g, smallSphereGeo, creatureMats.fishLight, [side * 0.18, 0.31, -0.50], [0.015, 0.015, 0.015]);
+                    // 胸びれ
+                    const finShape = new THREE.Shape();
+                    finShape.moveTo(0, 0);
+                    finShape.quadraticCurveTo(side * 0.30, 0.10, side * 0.42, -0.16);
+                    finShape.quadraticCurveTo(side * 0.18, -0.12, 0, 0);
+                    const fin = new THREE.Mesh(new THREE.ShapeGeometry(finShape), creatureMats.fin);
+                    fin.position.set(side * 0.12, 0.17, -0.08);
+                    fin.rotation.x = -Math.PI / 2;
+                    g.add(fin);
+                }
+                // 2つの背びれ（前方は低く、後方は長め）
+                for (const finData of [{z:-0.28, len:0.25, h:0.13},{z:0.18, len:0.48, h:0.18}]) {
+                    const shape = new THREE.Shape();
+                    shape.moveTo(-finData.len * 0.5, 0);
+                    shape.quadraticCurveTo(0, finData.h * 1.25, finData.len * 0.5, 0);
+                    shape.lineTo(-finData.len * 0.5, 0);
+                    const fin = new THREE.Mesh(new THREE.ShapeGeometry(shape), creatureMats.fin);
+                    fin.position.set(0, 0.30, finData.z);
+                    fin.rotation.x = -Math.PI / 2;
+                    g.add(fin);
+                }
+                // 尾びれ
+                const tailShape = new THREE.Shape();
+                tailShape.moveTo(0, 0);
+                tailShape.quadraticCurveTo(-0.24, 0.20, -0.25, 0.30);
+                tailShape.quadraticCurveTo(0, 0.20, 0.25, 0.30);
+                tailShape.quadraticCurveTo(0.24, 0.12, 0, 0);
+                const tail = new THREE.Mesh(new THREE.ShapeGeometry(tailShape), creatureMats.fin);
+                tail.position.set(0, 0.18, 0.55);
+                tail.rotation.x = -Math.PI / 2;
+                g.add(tail);
+                // 腹びれは左右が寄った小さな吸盤状
+                addEllipsoid(g, sphereGeo, creatureMats.fishLight, [0, 0.075, -0.18], [0.105, 0.025, 0.13]);
+                g.scale.setScalar(0.78 + Math.random() * 0.12);
+                g.rotation.y = Math.random() * Math.PI * 2;
+                return g;
+            }
+
+            // 五腕のヒトデ：中央盤から先細りの腕、表面の小さな突起を別パーツで作る。
+            function makeStarfish() {
+                const g = new THREE.Group();
+                const shape = new THREE.Shape();
+                const points = [];
+                for (let i = 0; i < 10; i++) {
+                    const angle = -Math.PI / 2 + i * Math.PI / 5;
+                    const radius = i % 2 === 0 ? 0.52 : 0.22;
+                    points.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+                }
+                shape.moveTo(points[0][0], points[0][1]);
+                for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+                shape.closePath();
+                const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.075, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.025, bevelThickness: 0.025, curveSegments: 4 });
+                starGeo.rotateX(-Math.PI / 2);
+                const body = new THREE.Mesh(starGeo, creatureMats.star);
+                body.position.y = 0.04;
+                g.add(body);
+                // 盤から腕先に向かう小さな粒状突起
+                for (let arm = 0; arm < 5; arm++) {
+                    const angle = -Math.PI / 2 + arm * Math.PI * 2 / 5;
+                    for (let i = 1; i <= 3; i++) {
+                        const r = i * 0.105;
+                        const x = Math.cos(angle) * r;
+                        const z = Math.sin(angle) * r;
+                        addEllipsoid(g, smallSphereGeo, creatureMats.starLight, [x, 0.145, z], [0.035 - i * 0.004, 0.018, 0.035 - i * 0.004]);
+                    }
+                }
+                g.scale.setScalar(0.72 + Math.random() * 0.2);
+                g.rotation.y = Math.random() * Math.PI * 2;
+                return g;
+            }
+
+            function placeCreature(group, name, minRadius, maxRadius) {
+                const p = randomFloorPoint(minRadius, maxRadius);
+                group.position.set(p[0], floorY, p[2]);
+                group.name = name;
+                group.userData.isSeabedLife = true;
+                group.userData.baseY = floorY;
+                scene.add(group);
+            }
+            // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
+            for (let i = 0; i < 3; i++) placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68);
+            for (let i = 0; i < 2; i++) placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70);
+            for (let i = 0; i < 3; i++) placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
+            for (let i = 0; i < 2; i++) placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72);
+
+            // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
+            for (let i = 0; i < 20; i++) {
+                const shell = new THREE.Group();
+                const p = randomFloorPoint(12, 78);
+                const size = 0.12 + Math.random() * 0.16;
+                addEllipsoid(shell, sphereGeo, shellMat[i % shellMat.length], [0, size * 0.36, 0], [size * 0.78, size * 0.48, size * 1.15]);
+                const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.38, size * 0.72, 8), shellMat[(i + 1) % shellMat.length]);
+                tip.position.set(0, size * 0.52, size * 0.76);
+                tip.rotation.x = Math.PI * 0.5;
+                shell.add(tip);
+                const lip = new THREE.Mesh(new THREE.TorusGeometry(size * 0.36, size * 0.025, 5, 14), creatureMats.shellLight);
+                lip.position.set(0, size * 0.22, -size * 0.62);
+                shell.add(lip);
+                shell.position.set(p[0], floorY, p[2]);
+                shell.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.28);
+                shell.name = 'Seabed-Shell';
+                scene.add(shell);
+            }
+
+            // 海草：小さな群落を数か所だけ。葉は細い曲線でゆるく湾曲させる。
+            for (let patch = 0; patch < 7; patch++) {
+                const p = randomFloorPoint(24, 76);
+                const clump = new THREE.Group();
+                const leaves = 4 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < leaves; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const height = 0.32 + Math.random() * 0.55;
+                    const bend = (Math.random() - 0.5) * 0.38;
+                    const curve = new THREE.QuadraticBezierCurve3(
+                        new THREE.Vector3(0, 0.02, 0),
+                        new THREE.Vector3(Math.cos(angle) * bend, height * 0.6, Math.sin(angle) * bend),
+                        new THREE.Vector3(Math.cos(angle) * (0.16 + bend), height, Math.sin(angle) * (0.16 + bend))
+                    );
+                    clump.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.018, 5, false), i % 3 ? creatureMats.seaweed : creatureMats.seaweedLight));
+                }
+                clump.position.set(p[0], floorY, p[2]);
+                clump.rotation.y = Math.random() * Math.PI * 2;
+                clump.name = 'Seabed-Seagrass';
+                scene.add(clump);
+            }
+
+            // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
+            for (let i = 0; i < 3; i++) {
+                const p = randomFloorPoint(28, 72);
+                const length = 0.9 + Math.random() * 1.0;
+                const wood = new THREE.Group();
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, length, 7, 3), creatureMats.wood);
+                log.rotation.z = Math.PI * 0.5 + (Math.random() - 0.5) * 0.35;
+                log.position.y = 0.07;
+                wood.add(log);
+                for (let grain = 0; grain < 3; grain++) {
+                    const line = new THREE.Mesh(new THREE.TorusGeometry(0.075 + grain * 0.008, 0.006, 4, 10), creatureMats.woodLight);
+                    line.rotation.y = Math.PI * 0.5;
+                    line.position.set(-length * 0.46 + grain * 0.025, 0.07, 0);
+                    wood.add(line);
+                }
+                wood.position.set(p[0], floorY, p[2]);
+                wood.rotation.y = Math.random() * Math.PI * 2;
+                wood.name = 'Seabed-Driftwood';
+                scene.add(wood);
             }
         }
 
