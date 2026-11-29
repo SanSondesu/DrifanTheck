@@ -69,7 +69,7 @@
                     pebbleMaterials[i % pebbleMaterials.length]
                 );
                 const size = 0.12 + Math.random() * 0.22;
-                pebble.scale.set(size * (1.15 + Math.random() * 0.8), size * 0.34, size * (0.8 + Math.random() * 0.7));
+                pebble.scale.set(size * (1.15 + Math.random() * 0.8) * 1.5, size * 0.34 * 1.5, size * (0.8 + Math.random() * 0.7) * 1.5);
                 const angle = Math.random() * Math.PI * 2;
                 const radius = 8 + Math.random() * 78;
                 pebble.position.set(
@@ -180,7 +180,7 @@
                     addEllipsoid(g, sphereGeo, creatureMats.shellLight, [side * 0.39, 0.15, -0.82], [0.105 * clawScale, 0.09 * clawScale, 0.13 * clawScale]);
                     addEllipsoid(g, sphereGeo, creatureMats.shellDark, [side * 0.39, 0.15, -0.92], [0.035, 0.035, 0.08]);
                 }
-                g.scale.setScalar(0.72 + Math.random() * 0.18);
+                g.scale.setScalar((0.72 + Math.random() * 0.18) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
@@ -216,7 +216,7 @@
                     addSegment(g, [side * 0.55, 0.13, -0.56], [side * 0.55, 0.11, -0.68], 0.025, creatureMats.crabDark);
                     addSegment(g, [side * 0.55, 0.13, -0.42], [side * 0.55, 0.11, -0.31], 0.025, creatureMats.crabDark);
                 }
-                g.scale.setScalar(0.78 + Math.random() * 0.16);
+                g.scale.setScalar((0.78 + Math.random() * 0.16) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
@@ -269,7 +269,7 @@
                 g.add(tail);
                 // 腹びれは左右が寄った小さな吸盤状
                 addEllipsoid(g, sphereGeo, creatureMats.fishLight, [0, 0.075, -0.18], [0.105, 0.025, 0.13]);
-                g.scale.setScalar(0.78 + Math.random() * 0.12);
+                g.scale.setScalar((0.78 + Math.random() * 0.12) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
@@ -302,7 +302,7 @@
                         addEllipsoid(g, smallSphereGeo, creatureMats.starLight, [x, 0.145, z], [0.035 - i * 0.004, 0.018, 0.035 - i * 0.004]);
                     }
                 }
-                g.scale.setScalar(0.72 + Math.random() * 0.2);
+                g.scale.setScalar((0.72 + Math.random() * 0.2) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
@@ -341,6 +341,7 @@
                 shell.add(lip);
                 shell.position.set(p[0], floorY, p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.28);
+                shell.scale.setScalar(1.5);
                 shell.name = 'Seabed-Shell';
                 scene.add(shell);
             }
@@ -361,6 +362,7 @@
                     );
                     clump.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.018, 5, false), i % 3 ? creatureMats.seaweed : creatureMats.seaweedLight));
                 }
+                clump.scale.setScalar(1.5);
                 clump.position.set(p[0], floorY, p[2]);
                 clump.rotation.y = Math.random() * Math.PI * 2;
                 clump.name = 'Seabed-Seagrass';
@@ -382,6 +384,7 @@
                     line.position.set(-length * 0.46 + grain * 0.025, 0.07, 0);
                     wood.add(line);
                 }
+                wood.scale.setScalar(1.5);
                 wood.position.set(p[0], floorY, p[2]);
                 wood.rotation.y = Math.random() * Math.PI * 2;
                 wood.name = 'Seabed-Driftwood';
