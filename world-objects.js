@@ -395,41 +395,111 @@
                 scene.add(shell);
             }
 
-            // 海藻：細い管ではなく、幅と先細りを持つ薄い帯状の葉。
-            // 群落ごとに葉数・高さ・色・向きを変え、砂地に自然な密度を作る。
-            for (let patch = 0; patch < 17; patch++) {
-                const p = randomFloorPoint(15, 76);
-                const clump = new THREE.Group();
-                const leaves = 6 + Math.floor(Math.random() * 5);
-                const palette = [creatureMats.seaweed, creatureMats.seaweedLight, mat(0x405f50, 0.94), mat(0x71806a, 0.92)];
-                for (let i = 0; i < leaves; i++) {
-                    const angle = Math.random() * Math.PI * 2;
-                    const height = (0.55 + Math.random() * 0.72) * (i < 2 ? 0.82 : 1.0);
-                    const width = 0.12 + Math.random() * 0.12;
-                    const bend = (Math.random() - 0.5) * 0.48;
-                    const leafPivot = new THREE.Group();
-                    const shape = new THREE.Shape();
-                    shape.moveTo(0, 0);
-                    shape.bezierCurveTo(-width * 0.32, height * 0.22, -width * 0.72 + bend * 0.35, height * 0.68, bend, height);
-                    shape.quadraticCurveTo(width * 0.22 + bend, height * 0.78, width * 0.48, height * 0.48);
-                    shape.quadraticCurveTo(width * 0.18, height * 0.18, 0, 0);
-                    const leaf = new THREE.Mesh(new THREE.ShapeGeometry(shape, 8), palette[i % palette.length]);
-                    leaf.material.side = THREE.DoubleSide;
-                    leaf.position.z = (Math.random() - 0.5) * 0.05;
-                    leafPivot.rotation.y = angle;
-                    leafPivot.rotation.z = (Math.random() - 0.5) * 0.22;
-                    leafPivot.add(leaf);
-                    leafPivot.userData.swayPhase = Math.random() * Math.PI * 2;
-                    leafPivot.userData.swayAmount = 0.10 + Math.random() * 0.12;
-                    clump.add(leafPivot);
+            // 海藻群落：形態を3系統に分け、同じ「葉の束」の繰り返しにしない。
+            // 1) 長く横たわって流れる帯状藻、2) 長くゆるく傾く葉、3) 短い芝状の密生群落。
+            const seaweedPalette = [
+                mat(0x355d4b, 0.94), mat(0x4b7358, 0.92),
+                mat(0x6c8060, 0.93), mat(0x8a9168, 0.94),
+                mat(0x294f47, 0.96)
+            ];
+            function makeRibbonLeaf(length, width, phase, amplitude, horizontal = false, materialIndex = 0) {
+                const segments = Math.max(8, Math.ceil(length * 3));
+                const across = 2;
+                const positions = [];
+                const indices = [];
+                for (let row = 0; row <= segments; row++) {
+                    const t = row / segments;
+                    const taper = Math.pow(1 - t, 0.72);
+                    const localWidth = width * (0.18 + 0.82 * Math.sin(Math.PI * (0.08 + t * 0.84))) * (0.72 + 0.28 * taper);
+                    for (let col = 0; col <= across; col++) {
+                        const u = col / across - 0.5;
+                        positions.push(u * localWidth, t * length, 0);
+                    }
                 }
-                clump.scale.setScalar(1.5);
+                for (let row = 0; row < segments; row++) {
+                    for (let col = 0; col < across; col++) {
+                        const a = row * (across + 1) + col;
+                        const b = a + across + 1;
+                        indices.push(a, b, a + 1, b, b + 1, a + 1);
+                    }
+                }
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.setIndex(indices);
+                geometry.computeVertexNormals();
+                const leaf = new THREE.Mesh(geometry, seaweedPalette[materialIndex % seaweedPalette.length]);
+                leaf.material.side = THREE.DoubleSide;
+                leaf.material.vertexColors = false;
+                if (horizontal) {
+                    leaf.rotation.x = -Math.PI / 2;
+                    leaf.position.y = 0.025;
+                } else {
+                    leaf.position.y = 0.025;
+                    leaf.rotation.z = (Math.random() - 0.5) * 0.24;
+                }
+                leaf.userData.ribbon = {
+                    base: positions.slice(), segments, length, phase, amplitude,
+                    horizontal, frequency: 0.42 + Math.random() * 0.34,
+                    drift: 0.35 + Math.random() * 0.5
+                };
+                return leaf;
+            }
+
+            // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
+            for (let patch = 0; patch < 19; patch++) {
+                const p = randomFloorPoint(13, 75);
+                const clump = new THREE.Group();
+                const typeRoll = patch % 5;
+                let type;
+                if (typeRoll === 0) type = 'runner';       // 横に長く流れる
+                else if (typeRoll === 1) type = 'long';    // 長くゆるく傾く
+                else if (typeRoll <= 3) type = 'turf';     // 短い芝状の群生地
+                else type = 'mixed';                       // 中くらいの葉を混ぜる
+
+                if (type === 'runner') {
+                    const count = 2 + Math.floor(Math.random() * 3);
+                    for (let i = 0; i < count; i++) {
+                        const length = 3.8 + Math.random() * 3.8;
+                        const width = 0.22 + Math.random() * 0.28;
+                        const leaf = makeRibbonLeaf(length, width, Math.random() * 6.28, 0.20 + Math.random() * 0.24, true, patch + i);
+                        leaf.position.x = (Math.random() - 0.5) * 0.65;
+                        leaf.position.z = (Math.random() - 0.5) * 0.9;
+                        leaf.rotation.z = (Math.random() - 0.5) * 0.35;
+                        clump.add(leaf);
+                    }
+                } else if (type === 'long') {
+                    const count = 3 + Math.floor(Math.random() * 3);
+                    for (let i = 0; i < count; i++) {
+                        const leaf = makeRibbonLeaf(2.6 + Math.random() * 2.6, 0.20 + Math.random() * 0.22,
+                            Math.random() * 6.28, 0.34 + Math.random() * 0.3, false, patch + i);
+                        leaf.rotation.z += (Math.random() - 0.5) * 0.7;
+                        leaf.rotation.x = (Math.random() - 0.5) * 0.25;
+                        clump.add(leaf);
+                    }
+                } else {
+                    const count = type === 'turf' ? 17 + Math.floor(Math.random() * 13) : 8 + Math.floor(Math.random() * 7);
+                    for (let i = 0; i < count; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = type === 'turf' ? Math.random() * 0.72 : Math.random() * 0.48;
+                        const leaf = makeRibbonLeaf(
+                            type === 'turf' ? 0.34 + Math.random() * 0.62 : 1.0 + Math.random() * 1.65,
+                            type === 'turf' ? 0.075 + Math.random() * 0.10 : 0.12 + Math.random() * 0.17,
+                            Math.random() * 6.28,
+                            type === 'turf' ? 0.07 + Math.random() * 0.10 : 0.18 + Math.random() * 0.24,
+                            false, patch + i
+                        );
+                        leaf.position.x = Math.cos(angle) * radius;
+                        leaf.position.z = Math.sin(angle) * radius;
+                        leaf.rotation.z = (Math.random() - 0.5) * (type === 'turf' ? 0.8 : 0.45);
+                        clump.add(leaf);
+                    }
+                }
                 clump.position.set(p[0], floorY, p[2]);
                 clump.rotation.y = Math.random() * Math.PI * 2;
-                clump.name = 'Seabed-Seagrass';
+                clump.name = 'Seabed-Seagrass-' + type;
                 clump.userData.motionKind = 'seaweed';
                 clump.userData.motionPhase = Math.random() * Math.PI * 2;
-                clump.userData.baseRotationZ = (Math.random() - 0.5) * 0.08;
+                clump.userData.seaweedType = type;
                 scene.add(clump);
                 seabedAnimatedObjects.push(clump);
             }
@@ -483,26 +553,52 @@
                 const data = object.userData || {};
                 const phase = data.motionPhase || 0;
                 if (data.motionKind === 'seaweed') {
-                    object.rotation.z = (data.baseRotationZ || 0) + Math.sin(time * 0.72 + phase) * 0.075;
-                    object.rotation.x = Math.cos(time * 0.58 + phase * 1.3) * 0.045;
+                    // 群落全体ではなく、帯状の葉そのものを節ごとに変形させる。
+                    object.rotation.y = Math.sin(time * 0.11 + phase) * 0.035;
                     object.children.forEach((leaf, index) => {
-                        const leafPhase = leaf.userData.swayPhase || index;
-                        const amount = leaf.userData.swayAmount || 0.12;
-                        leaf.rotation.z = Math.sin(time * 0.92 + leafPhase) * amount;
-                        leaf.rotation.x = Math.cos(time * 0.68 + leafPhase * 0.8) * amount * 0.28;
+                        const ribbon = leaf.userData.ribbon;
+                        if (!ribbon) return;
+                        const attribute = leaf.geometry.attributes.position;
+                        const base = ribbon.base;
+                        for (let row = 0; row <= ribbon.segments; row++) {
+                            const t = row / ribbon.segments;
+                            const wave = Math.sin(time * ribbon.frequency + ribbon.phase + t * 3.4);
+                            const secondary = Math.sin(time * (ribbon.frequency * 0.63) + ribbon.phase * 1.7 + t * 5.1);
+                            for (let col = 0; col <= 2; col++) {
+                                const vertex = row * 3 + col;
+                                const offset = vertex * 3;
+                                const baseX = base[offset];
+                                const baseY = base[offset + 1];
+                                const baseZ = base[offset + 2];
+                                const bend = Math.pow(t, 1.45) * ribbon.amplitude;
+                                attribute.array[offset] = baseX + wave * bend * 0.48;
+                                attribute.array[offset + 1] = baseY;
+                                attribute.array[offset + 2] = baseZ + (wave * 0.72 + secondary * 0.28) * bend;
+                            }
+                        }
+                        attribute.needsUpdate = true;
+                        leaf.geometry.computeVertexNormals();
                     });
                 } else if (data.motionKind === 'fish') {
-                    object.position.x = data.baseX + Math.sin(time * 0.48 + phase) * 0.24;
-                    object.position.z = data.baseZ + Math.cos(time * 0.38 + phase) * 0.16;
-                    object.position.y = data.baseY + 0.025 + Math.sin(time * 2.2 + phase) * 0.045;
-                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.5 + phase) * 0.035;
+                    // ハゼは砂面を離れ、少し泳いでから元の場所へ戻る。
+                    const swim = Math.sin(time * 0.31 + phase);
+                    object.position.x = data.baseX + swim * 0.72;
+                    object.position.z = data.baseZ + Math.cos(time * 0.24 + phase) * 0.42;
+                    object.position.y = data.baseY + 0.10 + Math.sin(time * 1.7 + phase) * 0.085;
+                    object.rotation.y = (data.baseRotationY || 0) + Math.cos(time * 0.31 + phase) * 0.16;
+                    object.rotation.z = Math.sin(time * 0.62 + phase) * 0.045;
                 } else if (data.motionKind === 'crab') {
-                    object.position.x = data.baseX + Math.sin(time * 0.34 + phase) * 0.09;
-                    object.position.z = data.baseZ + Math.cos(time * 0.29 + phase) * 0.07;
-                    object.position.y = data.baseY + Math.max(0, Math.sin(time * 3.0 + phase)) * 0.018;
-                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.42 + phase) * 0.018;
+                    // カニ類は横歩きの短い移動と停止を繰り返す。
+                    const step = Math.sin(time * 0.22 + phase);
+                    const stride = Math.sin(time * 2.8 + phase);
+                    object.position.x = data.baseX + step * 0.48;
+                    object.position.z = data.baseZ + Math.cos(time * 0.19 + phase) * 0.34;
+                    object.position.y = data.baseY + Math.max(0, stride) * 0.035;
+                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.27 + phase) * 0.13;
                 } else if (data.motionKind === 'starfish') {
-                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.18 + phase) * 0.012;
+                    // ヒトデは移動量を小さく保ち、腕のある体全体がゆっくり向きを変える。
+                    object.position.x = data.baseX + Math.sin(time * 0.12 + phase) * 0.08;
+                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.16 + phase) * 0.035;
                 }
             }
         }
