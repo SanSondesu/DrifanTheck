@@ -6,6 +6,77 @@ let scene, camera, renderer, water, sky;
         let bioluminescence;
         let controls;
         let pmremGenerator;
+        let isSeabedViewActive = false;
+        let savedSurfaceViewState = null;
+        const SEABED_VIEW_REVEAL = { value: 0 };
+        const SEABED_CAMERA_FLOOR_MARGIN = 0.62;
+
+        function setSeabedView(active) {
+            if (!controls || !camera || !water || !water.material.uniforms.uSeabedReveal) return;
+            if (active === isSeabedViewActive) return;
+
+            if (active) {
+                savedSurfaceViewState = {
+                    cameraPosition: camera.position.clone(),
+                    cameraQuaternion: camera.quaternion.clone(),
+                    target: controls.target.clone(),
+                    enablePan: controls.enablePan,
+                    enableRotate: controls.enableRotate,
+                    enableZoom: controls.enableZoom,
+                    minDistance: controls.minDistance,
+                    maxDistance: controls.maxDistance,
+                    minPolarAngle: controls.minPolarAngle,
+                    maxPolarAngle: controls.maxPolarAngle
+                };
+                isSeabedViewActive = true;
+                controls.enabled = true;
+                controls.enablePan = true;
+                controls.enableRotate = true;
+                controls.enableZoom = true;
+                controls.minDistance = 1.15;
+                controls.maxDistance = 115;
+                controls.minPolarAngle = 0.06;
+                controls.maxPolarAngle = Math.PI * 0.495;
+                controls.target.y = Math.max(controls.target.y, (seabed ? seabed.position.y : -3.92) + 0.18);
+                controls.update();
+                applySeabedCameraBounds();
+            } else {
+                isSeabedViewActive = false;
+                if (savedSurfaceViewState) {
+                    camera.position.copy(savedSurfaceViewState.cameraPosition);
+                    camera.quaternion.copy(savedSurfaceViewState.cameraQuaternion);
+                    controls.target.copy(savedSurfaceViewState.target);
+                    controls.enablePan = savedSurfaceViewState.enablePan;
+                    controls.enableRotate = savedSurfaceViewState.enableRotate;
+                    controls.enableZoom = savedSurfaceViewState.enableZoom;
+                    controls.minDistance = savedSurfaceViewState.minDistance;
+                    controls.maxDistance = savedSurfaceViewState.maxDistance;
+                    controls.minPolarAngle = savedSurfaceViewState.minPolarAngle;
+                    controls.maxPolarAngle = savedSurfaceViewState.maxPolarAngle;
+                    controls.update();
+                    savedSurfaceViewState = null;
+                }
+            }
+            const button = document.getElementById('seabed-view-btn');
+            if (button) {
+                button.textContent = isSeabedViewActive ? '海面に戻る' : '海底をのぞく';
+                button.setAttribute('aria-pressed', isSeabedViewActive ? 'true' : 'false');
+            }
+        }
+
+        function applySeabedCameraBounds() {
+            if (!isSeabedViewActive || !controls || !camera) return;
+            const floorY = (seabed ? seabed.position.y : -3.92);
+            const targetFloor = floorY + 0.18;
+            const cameraFloor = floorY + SEABED_CAMERA_FLOOR_MARGIN;
+            controls.target.y = Math.max(controls.target.y, targetFloor);
+            camera.position.y = Math.max(camera.position.y, cameraFloor);
+            // 砂地の範囲内で探検できるよう、水平移動にも穏やかな境界を設ける。
+            controls.target.x = THREE.MathUtils.clamp(controls.target.x, -540, 540);
+            controls.target.z = THREE.MathUtils.clamp(controls.target.z, -390, 390);
+            camera.position.x = THREE.MathUtils.clamp(camera.position.x, -560, 560);
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z, -410, 410);
+        }
         let floaters = [];
         let currentProgress = 0;
 
@@ -281,8 +352,22 @@ let scene, camera, renderer, water, sky;
                     positionPattern,
                     'vec4( displacedPosition, 1.0 )'
                 );
+
+                shader.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
+                shader.fragmentShader = 'uniform float uSeabedReveal;\\n' + shader.fragmentShader;
+                const waterOutputPattern = /gl_FragColor\\s*=\\s*vec4\\(\\s*color\\s*,\\s*1\\.0\\s*\\)\\s*;/;
+                if (waterOutputPattern.test(shader.fragmentShader)) {
+                    shader.fragmentShader = shader.fragmentShader.replace(
+                        waterOutputPattern,
+                        'gl_FragColor = vec4( color, mix( 1.0, 0.17, uSeabedReveal ) );'
+                    );
+                } else {
+                    console.error('DrifanTheck: water fragment output changed; seabed transparency could not be attached.');
+                }
             };
-            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v3';
+            water.material.transparent = true;
+            water.material.depthWrite = false;
+            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v4-seabed';
             water.material.needsUpdate = true;
             scene.add(water);
 
@@ -322,8 +407,9 @@ let scene, camera, renderer, water, sky;
             controls.enablePan = false; 
             controls.minDistance = DrifanConfig.world.minCameraDistance; 
             controls.maxDistance = DrifanConfig.world.maxCameraDistance; 
-            controls.maxPolarAngle = DrifanConfig.world.maxPolarAngle; 
-            
+            controls.maxPolarAngle = DrifanConfig.world.maxPolarAngle;
+            controls.update();
+
             if (window.DrifanEnhancements) DrifanEnhancements.init();
             window.addEventListener('pagehide', saveProgress);
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveProgress(); });
