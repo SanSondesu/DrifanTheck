@@ -1193,10 +1193,7 @@
                     water.material.needsUpdate = true;
                 }
             }
+            // 観察ボタンではカメラや操作状態を変更しない。通常どおり更新する。
             controls.update();
-            if (isSeabedViewActive) {
-                applySeabedCameraBounds();
-                controls.update();
-            }
             renderer.render(scene, camera);
         }
