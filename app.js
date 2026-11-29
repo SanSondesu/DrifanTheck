@@ -9,7 +9,7 @@ let scene, camera, renderer, water, sky;
         let isSeabedViewActive = false;
         let savedSurfaceViewState = null;
         const SEABED_VIEW_REVEAL = { value: 0 };
-        const SEABED_CAMERA_FLOOR_MARGIN = 0.62;
+        const SEABED_CAMERA_FLOOR_MARGIN = 1.2;
 
         function setSeabedView(active) {
             if (!controls || !camera || !water) return;
@@ -60,6 +60,9 @@ let scene, camera, renderer, water, sky;
                     savedSurfaceViewState = null;
                 }
             }
+            water.material.transparent = isSeabedViewActive;
+            water.material.depthWrite = !isSeabedViewActive;
+            water.material.needsUpdate = true;
             const button = document.getElementById('seabed-view-btn');
             if (button) {
                 button.textContent = isSeabedViewActive ? '海面に戻る' : '海底をのぞく';
@@ -362,14 +365,12 @@ let scene, camera, renderer, water, sky;
                 if (waterOutputPattern.test(shader.fragmentShader)) {
                     shader.fragmentShader = shader.fragmentShader.replace(
                         waterOutputPattern,
-                        'gl_FragColor = vec4( color, mix( 1.0, 0.17, uSeabedReveal ) );'
+                        'gl_FragColor = vec4( color, mix( 1.0, 0.22, uSeabedReveal ) );'
                     );
                 } else {
                     console.error('DrifanTheck: water fragment output changed; seabed transparency could not be attached.');
                 }
             };
-            water.material.transparent = true;
-            water.material.depthWrite = false;
             water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v4-seabed';
             water.material.needsUpdate = true;
             scene.add(water);
