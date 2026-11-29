@@ -7,84 +7,23 @@ let scene, camera, renderer, water, sky;
         let controls;
         let pmremGenerator;
         let isSeabedViewActive = false;
-        let savedSurfaceViewState = null;
+        // 透明化するのは水面のアルファ値だけ。カメラ・岩・砂地には触れない。
         const SEABED_VIEW_REVEAL = { value: 0 };
-        const SEABED_CAMERA_FLOOR_MARGIN = 1.2;
-
         function setSeabedView(active) {
-            if (!controls || !camera || !water) return;
-            if (active === isSeabedViewActive) return;
-
+            if (!water || active === isSeabedViewActive) return;
+            isSeabedViewActive = active;
             if (active) {
-                savedSurfaceViewState = {
-                    cameraPosition: camera.position.clone(),
-                    cameraQuaternion: camera.quaternion.clone(),
-                    target: controls.target.clone(),
-                    enablePan: controls.enablePan,
-                    enableRotate: controls.enableRotate,
-                    enableZoom: controls.enableZoom,
-                    minDistance: controls.minDistance,
-                    maxDistance: controls.maxDistance,
-                    minPolarAngle: controls.minPolarAngle,
-                    maxPolarAngle: controls.maxPolarAngle
-                };
-                isSeabedViewActive = true;
-                controls.enabled = true;
-                controls.enablePan = true;
-                controls.enableRotate = true;
-                controls.enableZoom = true;
-                controls.minDistance = 1.15;
-                controls.maxDistance = 115;
-                controls.minPolarAngle = 0.06;
-                controls.maxPolarAngle = Math.PI * 0.495;
-                const floorY = seabed ? seabed.position.y : -3.92;
-                // 初回は岩の真正面ではなく、砂地と生き物を見つけやすい少し横の低い視点へ。
-                controls.target.set(20, floorY + 0.18, 0);
-                camera.position.set(20, floorY + 8.5, 15);
-                controls.update();
-                applySeabedCameraBounds();
-            } else {
-                isSeabedViewActive = false;
-                if (savedSurfaceViewState) {
-                    camera.position.copy(savedSurfaceViewState.cameraPosition);
-                    camera.quaternion.copy(savedSurfaceViewState.cameraQuaternion);
-                    controls.target.copy(savedSurfaceViewState.target);
-                    controls.enablePan = savedSurfaceViewState.enablePan;
-                    controls.enableRotate = savedSurfaceViewState.enableRotate;
-                    controls.enableZoom = savedSurfaceViewState.enableZoom;
-                    controls.minDistance = savedSurfaceViewState.minDistance;
-                    controls.maxDistance = savedSurfaceViewState.maxDistance;
-                    controls.minPolarAngle = savedSurfaceViewState.minPolarAngle;
-                    controls.maxPolarAngle = savedSurfaceViewState.maxPolarAngle;
-                    controls.update();
-                    savedSurfaceViewState = null;
-                }
-            }
-            if (isSeabedViewActive) {
                 water.material.transparent = true;
                 water.material.depthWrite = false;
                 water.material.needsUpdate = true;
             }
             const button = document.getElementById('seabed-view-btn');
             if (button) {
-                button.textContent = isSeabedViewActive ? '海面に戻る' : '海底をのぞく';
-                button.setAttribute('aria-pressed', isSeabedViewActive ? 'true' : 'false');
+                button.textContent = active ? '海面に戻る' : '海底をのぞく';
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
             }
         }
 
-        function applySeabedCameraBounds() {
-            if (!isSeabedViewActive || !controls || !camera) return;
-            const floorY = (seabed ? seabed.position.y : -3.92);
-            const targetFloor = floorY + 0.18;
-            const cameraFloor = floorY + SEABED_CAMERA_FLOOR_MARGIN;
-            controls.target.y = Math.max(controls.target.y, targetFloor);
-            camera.position.y = Math.max(camera.position.y, cameraFloor);
-            // 砂地の範囲内で探検できるよう、水平移動にも穏やかな境界を設ける。
-            controls.target.x = THREE.MathUtils.clamp(controls.target.x, -540, 540);
-            controls.target.z = THREE.MathUtils.clamp(controls.target.z, -390, 390);
-            camera.position.x = THREE.MathUtils.clamp(camera.position.x, -560, 560);
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z, -410, 410);
-        }
         let floaters = [];
         let currentProgress = 0;
 
@@ -367,13 +306,13 @@ let scene, camera, renderer, water, sky;
                 if (waterOutputPattern.test(shader.fragmentShader)) {
                     shader.fragmentShader = shader.fragmentShader.replace(
                         waterOutputPattern,
-                        'gl_FragColor = vec4( color, mix( 1.0, 0.22, uSeabedReveal ) );'
+                        'gl_FragColor = vec4( color, mix( 1.0, 0.10, uSeabedReveal ) );'
                     );
                 } else {
                     console.error('DrifanTheck: water fragment output changed; seabed transparency could not be attached.');
                 }
             };
-            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v4-seabed';
+            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v5-water-opacity-only';
             water.material.needsUpdate = true;
             scene.add(water);
 
