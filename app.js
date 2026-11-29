@@ -301,20 +301,21 @@ let scene, camera, renderer, water, sky;
                     console.warn('DrifanTheck: geometric wave injection skipped; continuing water transparency.', positionCalls.length);
                 }
 
-                // Water.js は ShaderMaterial。最終出力の alpha を直接制御する。
-                shader.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
-                shader.fragmentShader = 'uniform float uSeabedReveal;\n' + shader.fragmentShader;
-                const waterOutputPattern = /gl_FragColor\s*=\s*vec4\(\s*color\s*,\s*1\.0\s*\)\s*;/;
-                if (waterOutputPattern.test(shader.fragmentShader)) {
-                    shader.fragmentShader = shader.fragmentShader.replace(
-                        waterOutputPattern,
-                        'gl_FragColor = vec4( color, mix( 1.0, 0.035, uSeabedReveal ) );'
-                    );
-                } else {
-                    console.error('DrifanTheck: water fragment output did not match; transparency injection failed.');
-                }
             };
-            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v5-water-opacity-only';
+            // Water は独自 ShaderMaterial のため、onBeforeCompile の一時 shader.uniforms
+            // ではなく、実際に毎フレーム GPU へ送られる material.uniforms に登録する。
+            // さらに fragmentShader 本体を直接書き換え、反射・屈折を合成した最終色の alpha を制御する。
+            water.material.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
+            const waterOutputPattern = /gl_FragColor\\s*=\\s*vec4\\(\\s*color\\s*,\\s*1\\.0\\s*\\)\\s*;/g;
+            const outputMatches = water.material.fragmentShader.match(waterOutputPattern) || [];
+            if (outputMatches.length !== 1) {
+                throw new Error('Water fragment output mismatch: expected 1 final color output, found ' + outputMatches.length);
+            }
+            water.material.fragmentShader = 'uniform float uSeabedReveal;\\n' + water.material.fragmentShader.replace(
+                waterOutputPattern,
+                'gl_FragColor = vec4( color, mix( 1.0, 0.035, uSeabedReveal ) );'
+            );
+            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v6-material-uniform-alpha';
             water.material.needsUpdate = true;
             scene.add(water);
 
