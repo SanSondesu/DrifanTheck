@@ -1182,10 +1182,9 @@
                 }
             }
 
-            if (water.material.uniforms.uSeabedReveal) {
+            if (SEABED_VIEW_REVEAL) {
                 const revealTarget = isSeabedViewActive ? 1 : 0;
-                const currentReveal = water.material.uniforms.uSeabedReveal.value;
-                water.material.uniforms.uSeabedReveal.value += (revealTarget - currentReveal)
+                SEABED_VIEW_REVEAL.value += (revealTarget - SEABED_VIEW_REVEAL.value)
                     * (1 - Math.pow(0.0015, deltaSeconds));
             }
             controls.update();
