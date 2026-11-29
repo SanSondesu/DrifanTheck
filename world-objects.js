@@ -307,8 +307,10 @@
                 return g;
             }
 
-            function placeCreature(group, name, minRadius, maxRadius) {
-                const p = randomFloorPoint(minRadius, maxRadius);
+            function placeCreature(group, name, minRadius, maxRadius, preferredPoint = null) {
+                const p = preferredPoint
+                    ? [preferredPoint[0], floorY, preferredPoint[1]]
+                    : randomFloorPoint(minRadius, maxRadius);
                 group.position.set(p[0], floorY, p[2]);
                 group.name = name;
                 group.userData.isSeabedLife = true;
@@ -316,10 +318,13 @@
                 scene.add(group);
             }
             // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70);
-            for (let i = 0; i < 2; i++) placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72);
+            // のぞいた直後に4種類を見つけられるよう、代表個体だけ初期視点の近くへ。
+            // 追加のハゼは広い砂地の別の場所に自然に散らす。
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68, [18, 0]);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70, [24, -3]);
+            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74, [20, 4]);
+            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72, [26, 2]);
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
             for (let i = 0; i < 14; i++) {
