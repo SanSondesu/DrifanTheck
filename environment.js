@@ -222,23 +222,80 @@
 
         function createWhale() {
             whaleGroup = new THREE.Group();
-            
-            const bodyGeo = new THREE.SphereGeometry(15, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-            bodyGeo.scale(1, 0.4, 2.5);
-            const whaleMat = new THREE.MeshStandardMaterial({
-                color: 0x1a2b3c, roughness: 0.8, metalness: 0.1
+
+            // 丸い背中だけでなく、頭から尾柄まで続く流線形の全身を作る。
+            const whaleBodyMat = new THREE.MeshStandardMaterial({
+                color: 0x263d50, roughness: 0.86, metalness: 0.02
             });
-            const body = new THREE.Mesh(bodyGeo, whaleMat);
+            const whaleBellyMat = new THREE.MeshStandardMaterial({
+                color: 0x9aa8ad, roughness: 0.94, metalness: 0.0
+            });
+            const finMat = whaleBodyMat;
+
+            const bodyGeo = new THREE.SphereGeometry(1, 40, 28);
+            bodyGeo.scale(12.5, 5.2, 34);
+            const body = new THREE.Mesh(bodyGeo, whaleBodyMat);
+            body.position.z = -1.5;
             whaleGroup.add(body);
-            
-            const tailGeo = new THREE.ConeGeometry(8, 15, 4);
-            tailGeo.rotateX(Math.PI / 2);
-            tailGeo.scale(1, 0.2, 1);
-            const tail = new THREE.Mesh(tailGeo, whaleMat);
-            tail.position.set(0, -2, 25); 
-            tail.rotation.x = -Math.PI / 6;
-            whaleGroup.add(tail);
-            
+
+            // 腹側の淡い色。胴体に沿う控えめな面として重ねる。
+            const bellyGeo = new THREE.SphereGeometry(1, 32, 20);
+            bellyGeo.scale(8.6, 1.15, 25);
+            const belly = new THREE.Mesh(bellyGeo, whaleBellyMat);
+            belly.position.set(0, -3.55, -1.5);
+            whaleGroup.add(belly);
+
+            // 胸びれは左右に一対。先端を細く見せるため、楕円体を少し後方へ傾ける。
+            for (const side of [-1, 1]) {
+                const flipperGeo = new THREE.SphereGeometry(1, 24, 16);
+                flipperGeo.scale(2.15, 0.62, 10.5);
+                const flipper = new THREE.Mesh(flipperGeo, finMat);
+                flipper.position.set(side * 10.0, -1.6, -5.5);
+                flipper.rotation.y = side * -0.22;
+                flipper.rotation.x = -0.08;
+                whaleGroup.add(flipper);
+
+                // 目は小さく、頭部の両側に配置。
+                const eye = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.34, 12, 10),
+                    new THREE.MeshStandardMaterial({ color: 0x101820, roughness: 0.55 })
+                );
+                eye.position.set(side * 10.7, 0.55, -27.0);
+                whaleGroup.add(eye);
+            }
+
+            // 背びれは小さな三角形の稜線として表現。
+            const dorsalShape = new THREE.Shape();
+            dorsalShape.moveTo(-2.1, 0);
+            dorsalShape.quadraticCurveTo(-0.7, 1.2, 0.5, 4.2);
+            dorsalShape.quadraticCurveTo(0.8, 1.0, 2.2, 0);
+            dorsalShape.closePath();
+            const dorsalGeo = new THREE.ExtrudeGeometry(dorsalShape, {
+                depth: 0.75, bevelEnabled: true, bevelSegments: 2,
+                steps: 1, bevelSize: 0.18, bevelThickness: 0.16
+            });
+            const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+            dorsal.position.set(-0.35, 4.0, 3.5);
+            dorsal.rotation.x = -Math.PI / 2;
+            whaleGroup.add(dorsal);
+
+            // 尾柄と左右に広がる水平な尾びれ（フルーク）。
+            const peduncleGeo = new THREE.SphereGeometry(1, 20, 14);
+            peduncleGeo.scale(3.2, 1.8, 8.0);
+            const peduncle = new THREE.Mesh(peduncleGeo, finMat);
+            peduncle.position.set(0, 0, 30.0);
+            whaleGroup.add(peduncle);
+
+            for (const side of [-1, 1]) {
+                const flukeGeo = new THREE.SphereGeometry(1, 24, 16);
+                flukeGeo.scale(7.8, 0.72, 4.8);
+                const fluke = new THREE.Mesh(flukeGeo, finMat);
+                fluke.position.set(side * 6.0, 0.15, 35.0);
+                fluke.rotation.y = side * -0.18;
+                fluke.rotation.z = side * 0.08;
+                whaleGroup.add(fluke);
+            }
+
             whaleGroup.visible = false;
             scene.add(whaleGroup);
         }
