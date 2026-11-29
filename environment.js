@@ -178,12 +178,14 @@
                 uniforms: {
                     time: { value: 0 },
                     globalOpacity: { value: 0 },
+                    waterLevel: { value: water ? water.position.y : 0 },
                     map: { value: tex }
                 },
                 vertexShader: `
                     attribute float phase;
                     varying float vPhase;
                     uniform float time;
+                    uniform float waterLevel;
                     void main() {
                         vPhase = phase;
                         vec3 pos = position;
@@ -191,7 +193,7 @@
                         float driftZ = cos(time * 0.25 + phase * 1.5) * 3.0;
                         pos.x += driftX;
                         pos.z += driftZ;
-                        pos.y = sin(pos.x * 0.15 + time * 1.5 + phase) * 0.15 + cos(pos.z * 0.15 + time * 1.2) * 0.15 - 0.05;
+                        pos.y = waterLevel + sin(pos.x * 0.15 + time * 1.5 + phase) * 0.15 + cos(pos.z * 0.15 + time * 1.2) * 0.15 - 0.05;
                         
                         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
                         gl_PointSize = 20.0 * (10.0 / -mvPosition.z);
@@ -390,14 +392,30 @@
             const geo = new THREE.PlaneGeometry(18, 18); 
             const mesh = new THREE.Mesh(geo, mat);
             mesh.rotation.x = -Math.PI / 2; 
-            mesh.position.copy(originPos);
-            mesh.position.y = 0.02; 
+            const waveTime = water && water.userData && water.userData.waveTimeUniform
+                ? water.userData.waveTimeUniform.value : 0;
+            const worldX = originPos.x;
+            const worldZ = originPos.z;
+            mesh.position.set(
+                worldX,
+                getRenderedOceanWaveHeight(worldX, worldZ, waveTime) + 0.035,
+                worldZ
+            );
+            const slopeStep = 3;
+            const slopeX = (getRenderedOceanWaveHeight(worldX + slopeStep, worldZ, waveTime)
+                - getRenderedOceanWaveHeight(worldX - slopeStep, worldZ, waveTime)) / (2 * slopeStep);
+            const slopeZ = (getRenderedOceanWaveHeight(worldX, worldZ + slopeStep, waveTime)
+                - getRenderedOceanWaveHeight(worldX, worldZ - slopeStep, waveTime)) / (2 * slopeStep);
+            mesh.rotation.x = -Math.PI / 2 + Math.atan(slopeZ) * 0.55;
+            mesh.rotation.z = -Math.atan(slopeX) * 0.55;
             scene.add(mesh);
 
             ripples.push({
                 mesh: mesh,
+                worldX: worldX,
+                worldZ: worldZ,
                 life: 0.0,
-                speed: 0.003 + Math.random() * 0.002 
+                speed: 0.003 + Math.random() * 0.002
             });
         }
 
@@ -669,8 +687,9 @@
         // 頂点変形された水面は頂点間を線形補間して描画される。
         // 漂流物も同じ補間面の高さを使い、解析式との差による浮き沈みを防ぐ。
         function getRenderedOceanWaveHeight(worldX, worldZ, waveTime) {
+            const baseWaterLevel = water ? water.position.y : 0;
             if (!water || !water.geometry || !water.geometry.parameters) {
-                return getOceanWaveHeight(worldX, worldZ, waveTime);
+                return baseWaterLevel + getOceanWaveHeight(worldX, worldZ, waveTime);
             }
             const p = water.geometry.parameters;
             const width = p.width || 40000;
@@ -698,8 +717,8 @@
             const b = sample(ix, iy + 1);
             const c = sample(ix + 1, iy + 1);
             const d = sample(ix + 1, iy);
-            if (tx + ty <= 1) return a * (1 - tx - ty) + b * ty + d * tx;
-            return b * (1 - tx) + c * (tx + ty - 1) + d * (1 - ty);
+            if (tx + ty <= 1) return baseWaterLevel + a * (1 - tx - ty) + b * ty + d * tx;
+            return baseWaterLevel + b * (1 - tx) + c * (tx + ty - 1) + d * (1 - ty);
         }
 
         function getFloaterCollisionRadius(floater, dirX, dirZ) {
@@ -716,6 +735,7 @@
         }
 
         let lastRenderTime = 0;
+        let lastKnownWaterLevel = 0;
         let pmremRenderTarget = null;
         let pmremUpdateTimer = null;
 
@@ -750,9 +770,19 @@
             const frameScale = deltaSeconds * 60;
             const time = now * 0.001;
             const nowMs = now;
+            const currentWaterLevel = water ? water.position.y : 0;
+            const waterLevelDelta = currentWaterLevel - lastKnownWaterLevel;
+            lastKnownWaterLevel = currentWaterLevel;
+            if (waterLevelDelta !== 0) {
+                // 水位が動いたフレームでは、短時間だけ残る水面由来の粒子も同じ量だけ追従させる。
+                particles.forEach(particle => { particle.mesh.position.y += waterLevelDelta; });
+            }
             if (window.DrifanEnhancements) {
                 DrifanEnhancements.updateFrame(nowMs, currentNightRatio, deltaSeconds);
-                DrifanEnhancements.updateDiscoveryEffects(deltaSeconds);
+                DrifanEnhancements.updateDiscoveryEffects(deltaSeconds, waterLevelDelta);
+            }
+            if (bioluminescence && bioluminescence.material.uniforms.waterLevel) {
+                bioluminescence.material.uniforms.waterLevel.value = currentWaterLevel;
             }
 
             // レアな浮き玉の星形パーツを、控えめに明滅させる
@@ -812,6 +842,18 @@
                     }
                     ripples.splice(i, 1);
                 } else {
+                    const waveTime = water && water.userData && water.userData.waveTimeUniform
+                        ? water.userData.waveTimeUniform.value : time * 0.2;
+                    const x = r.worldX !== undefined ? r.worldX : r.mesh.position.x;
+                    const z = r.worldZ !== undefined ? r.worldZ : r.mesh.position.z;
+                    r.mesh.position.y = getRenderedOceanWaveHeight(x, z, waveTime) + 0.035;
+                    const step = 3;
+                    const slopeX = (getRenderedOceanWaveHeight(x + step, z, waveTime)
+                        - getRenderedOceanWaveHeight(x - step, z, waveTime)) / (2 * step);
+                    const slopeZ = (getRenderedOceanWaveHeight(x, z + step, waveTime)
+                        - getRenderedOceanWaveHeight(x, z - step, waveTime)) / (2 * step);
+                    r.mesh.rotation.x = -Math.PI / 2 + Math.atan(slopeZ) * 0.55;
+                    r.mesh.rotation.z = -Math.atan(slopeX) * 0.55;
                     r.mesh.material.uniforms.progress.value = r.life;
                 }
             }
