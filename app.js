@@ -3,6 +3,7 @@ let scene, camera, renderer, water, sky;
         let directionalLight, ambientLight;
         let rock, stars;
         let seabed;
+        let seabedAnimatedObjects = [];
         let bioluminescence;
         let controls;
         let pmremGenerator;
