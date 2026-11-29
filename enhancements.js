@@ -243,11 +243,12 @@ function renderLore(itemName){
  if(instance&&instance.userData.appearanceNote){const detail=document.createElement('span');detail.style.display='block';detail.style.marginTop='6px';detail.textContent='個体の特徴：'+instance.userData.appearanceNote;note.appendChild(detail);}
  panel.appendChild(note);
 }
-function updateDiscoveryEffects(deltaSeconds){
+function updateDiscoveryEffects(deltaSeconds,waterLevelDelta=0){
  const dt=Math.min(Math.max(deltaSeconds||0,0),.05)*60;
  for(let i=discoveryEffects.length-1;i>=0;i--){
   const effect=discoveryEffects[i],mesh=effect.mesh;
   effect.life+=dt/60;
+  if(waterLevelDelta)mesh.position.y+=waterLevelDelta;
   const progress=effect.life/effect.maxLife;
   if(progress>=1){
    scene.remove(mesh);
