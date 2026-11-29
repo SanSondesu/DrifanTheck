@@ -37,7 +37,10 @@ let scene, camera, renderer, water, sky;
                 controls.maxDistance = 115;
                 controls.minPolarAngle = 0.06;
                 controls.maxPolarAngle = Math.PI * 0.495;
-                controls.target.y = Math.max(controls.target.y, (seabed ? seabed.position.y : -3.92) + 0.18);
+                const floorY = seabed ? seabed.position.y : -3.92;
+                // 初回は岩の真正面ではなく、砂地と生き物を見つけやすい少し横の低い視点へ。
+                controls.target.set(20, floorY + 0.18, 0);
+                camera.position.set(20, floorY + 8.5, 15);
                 controls.update();
                 applySeabedCameraBounds();
             } else {
