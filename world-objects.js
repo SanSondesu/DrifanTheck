@@ -323,6 +323,7 @@
                 group.userData.baseY = floorY;
                 group.userData.baseX = p[0];
                 group.userData.baseZ = p[2];
+                group.userData.baseRotationY = group.rotation.y;
                 group.userData.motionPhase = Math.random() * Math.PI * 2;
                 group.userData.motionKind = name.includes('Goby') ? 'fish' : name.includes('Starfish') ? 'starfish' : 'crab';
                 scene.add(group);
@@ -349,18 +350,48 @@
                 const shell = new THREE.Group();
                 const p = randomFloorPoint(12, 78);
                 const size = 0.17 + Math.random() * 0.19;
-                addEllipsoid(shell, sphereGeo, shellMat[i % shellMat.length], [0, size * 0.36, 0], [size * 0.78, size * 0.48, size * 1.15]);
-                const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.38, size * 0.72, 8), shellMat[(i + 1) % shellMat.length]);
-                tip.position.set(0, size * 0.52, size * 0.76);
-                tip.rotation.x = Math.PI * 0.5;
-                shell.add(tip);
-                const lip = new THREE.Mesh(new THREE.TorusGeometry(size * 0.36, size * 0.025, 5, 14), creatureMats.shellLight);
-                lip.position.set(0, size * 0.22, -size * 0.62);
-                shell.add(lip);
+                const shellTone = shellMat[i % shellMat.length];
+                if (i % 2 === 0) {
+                    // 巻貝：丸い胴と尖った螺塔、開口部を分けて巻貝らしい輪郭に。
+                    addEllipsoid(shell, sphereGeo, shellTone, [0, size * 0.36, 0], [size * 0.78, size * 0.48, size * 1.15]);
+                    const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.38, size * 0.72, 8), shellMat[(i + 1) % shellMat.length]);
+                    tip.position.set(0, size * 0.52, size * 0.76);
+                    tip.rotation.x = Math.PI * 0.5;
+                    shell.add(tip);
+                    const lip = new THREE.Mesh(new THREE.TorusGeometry(size * 0.36, size * 0.025, 5, 14), creatureMats.shellLight);
+                    lip.position.set(0, size * 0.22, -size * 0.62);
+                    shell.add(lip);
+                } else {
+                    // 二枚貝：扇形の殻板と放射状の成長筋で巻貝・石と見分けやすくする。
+                    const fan = new THREE.Shape();
+                    fan.moveTo(-size * 0.68, 0);
+                    fan.bezierCurveTo(-size * 0.82, size * 0.42, -size * 0.48, size * 0.92, 0, size);
+                    fan.bezierCurveTo(size * 0.48, size * 0.92, size * 0.82, size * 0.42, size * 0.68, 0);
+                    fan.lineTo(-size * 0.68, 0);
+                    const shellPlate = new THREE.Mesh(
+                        new THREE.ExtrudeGeometry(fan, { depth: size * 0.16, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: size * 0.035, bevelThickness: size * 0.025 }),
+                        shellTone
+                    );
+                    shellPlate.geometry.rotateX(-Math.PI / 2);
+                    shellPlate.position.y = size * 0.12;
+                    shell.add(shellPlate);
+                    for (let rib = -4; rib <= 4; rib++) {
+                        const x = rib * size * 0.14;
+                        const curve = new THREE.QuadraticBezierCurve3(
+                            new THREE.Vector3(0, size * 0.25, 0),
+                            new THREE.Vector3(x * 0.52, size * 0.30, -size * 0.34),
+                            new THREE.Vector3(x, size * 0.24, -size * (0.58 + 0.10 * (1 - Math.abs(rib) / 4)))
+                        );
+                        shell.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, size * 0.012, 4, false), creatureMats.shellLight));
+                    }
+                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.07, 8, 6), creatureMats.shellDark);
+                    hinge.position.set(0, size * 0.27, size * 0.015);
+                    shell.add(hinge);
+                }
                 shell.position.set(p[0], floorY, p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.28);
                 shell.scale.setScalar(1.5);
-                shell.name = 'Seabed-Shell';
+                shell.name = i % 2 === 0 ? 'Seabed-SpiralShell' : 'Seabed-BivalveShell';
                 scene.add(shell);
             }
 
@@ -446,14 +477,14 @@
                     object.position.x = data.baseX + Math.sin(time * 0.48 + phase) * 0.24;
                     object.position.z = data.baseZ + Math.cos(time * 0.38 + phase) * 0.16;
                     object.position.y = data.baseY + 0.025 + Math.sin(time * 2.2 + phase) * 0.045;
-                    object.rotation.y += Math.sin(time * 0.5 + phase) * 0.0008;
+                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.5 + phase) * 0.035;
                 } else if (data.motionKind === 'crab') {
                     object.position.x = data.baseX + Math.sin(time * 0.34 + phase) * 0.09;
                     object.position.z = data.baseZ + Math.cos(time * 0.29 + phase) * 0.07;
                     object.position.y = data.baseY + Math.max(0, Math.sin(time * 3.0 + phase)) * 0.018;
-                    object.rotation.y += Math.sin(time * 0.42 + phase) * 0.00045;
+                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.42 + phase) * 0.018;
                 } else if (data.motionKind === 'starfish') {
-                    object.rotation.y += Math.sin(time * 0.18 + phase) * 0.00012;
+                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.18 + phase) * 0.012;
                 }
             }
         }
