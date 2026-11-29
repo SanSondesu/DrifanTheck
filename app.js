@@ -343,16 +343,20 @@ let scene, camera, renderer, water, sky;
             // ではなく、実際に毎フレーム GPU へ送られる material.uniforms に登録する。
             // さらに fragmentShader 本体を直接書き換え、反射・屈折を合成した最終色の alpha を制御する。
             water.material.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
-            const waterOutputPattern = /gl_FragColor\s*=\s*vec4\(\s*color\s*,\s*1\.0\s*\)\s*;/g;
+            // Three.js r128 Water.js の最終出力は outgoingLight と alpha。
+            // 旧コードの color / 1.0 という想定は一致せず、ここで例外になって
+            // 3D空間全体の初期化を止めていた。
+            const waterOutputPattern = /gl_FragColor\s*=\s*vec4\(\s*([^,]+?)\s*,\s*alpha\s*\)\s*;/g;
             const outputMatches = water.material.fragmentShader.match(waterOutputPattern) || [];
             if (outputMatches.length !== 1) {
-                throw new Error('Water fragment output mismatch: expected 1 final color output, found ' + outputMatches.length);
+                console.error('DrifanTheck: Water alpha injection could not locate the expected final output.', outputMatches.length);
+                throw new Error('Water fragment output not compatible with the transparency patch.');
             }
             water.material.fragmentShader = 'uniform float uSeabedReveal;\n' + water.material.fragmentShader.replace(
                 waterOutputPattern,
-                'gl_FragColor = vec4( color, mix( 1.0, 0.035, uSeabedReveal ) );'
+                'gl_FragColor = vec4( $1, mix( alpha, 0.015, uSeabedReveal ) );'
             );
-            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v6-material-uniform-alpha';
+            water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v7-water-alpha-output';
             water.material.needsUpdate = true;
             scene.add(water);
 
