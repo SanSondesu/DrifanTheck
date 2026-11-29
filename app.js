@@ -12,7 +12,7 @@ let scene, camera, renderer, water, sky;
         const SEABED_CAMERA_FLOOR_MARGIN = 0.62;
 
         function setSeabedView(active) {
-            if (!controls || !camera || !water || !water.material.uniforms.uSeabedReveal) return;
+            if (!controls || !camera || !water) return;
             if (active === isSeabedViewActive) return;
 
             if (active) {
@@ -354,8 +354,8 @@ let scene, camera, renderer, water, sky;
                 );
 
                 shader.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
-                shader.fragmentShader = 'uniform float uSeabedReveal;\\n' + shader.fragmentShader;
-                const waterOutputPattern = /gl_FragColor\\s*=\\s*vec4\\(\\s*color\\s*,\\s*1\\.0\\s*\\)\\s*;/;
+                shader.fragmentShader = 'uniform float uSeabedReveal;\n' + shader.fragmentShader;
+                const waterOutputPattern = /gl_FragColor\s*=\s*vec4\(\s*color\s*,\s*1\.0\s*\)\s*;/;
                 if (waterOutputPattern.test(shader.fragmentShader)) {
                     shader.fragmentShader = shader.fragmentShader.replace(
                         waterOutputPattern,
