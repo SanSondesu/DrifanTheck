@@ -437,18 +437,36 @@
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
             for (let i = 0; i < 3; i++) {
                 const p = randomFloorPoint(28, 72);
-                const length = 0.9 + Math.random() * 1.0;
+                const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
-                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, length, 7, 3), creatureMats.wood);
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.13, length, 8, 4), creatureMats.wood);
                 log.rotation.z = Math.PI * 0.5 + (Math.random() - 0.5) * 0.35;
                 log.position.y = 0.07;
                 wood.add(log);
+                // 折れた枝先を少数だけ残し、均一な丸太ではなく海底に長くいた流木の輪郭に。
+                for (let branch = 0; branch < 2; branch++) {
+                    const branchLength = 0.32 + Math.random() * 0.34;
+                    const branchMesh = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.018, 0.055, branchLength, 6, 2),
+                        creatureMats.wood
+                    );
+                    const side = branch === 0 ? -1 : 1;
+                    const direction = new THREE.Vector3(side * (0.55 + Math.random() * 0.25), 0.55 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5).normalize();
+                    branchMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+                    branchMesh.position.set((Math.random() - 0.5) * length * 0.55, 0.12, (Math.random() - 0.5) * 0.12);
+                    wood.add(branchMesh);
+                }
                 for (let grain = 0; grain < 3; grain++) {
                     const line = new THREE.Mesh(new THREE.TorusGeometry(0.075 + grain * 0.008, 0.006, 4, 10), creatureMats.woodLight);
                     line.rotation.y = Math.PI * 0.5;
                     line.position.set(-length * 0.46 + grain * 0.025, 0.07, 0);
                     wood.add(line);
                 }
+                // 片端の欠けた木口を少し明るく見せる。
+                const brokenEnd = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), creatureMats.woodLight);
+                brokenEnd.position.set(length * 0.48, 0.07, 0);
+                brokenEnd.scale.set(0.55, 0.72, 0.85);
+                wood.add(brokenEnd);
                 wood.scale.setScalar(1.5);
                 wood.position.set(p[0], floorY, p[2]);
                 wood.rotation.y = Math.random() * Math.PI * 2;
