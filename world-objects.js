@@ -50,8 +50,9 @@
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
-            // 岩の最下部に自然に触れる程度の浅い海底。
-            seabed.position.y = -4.82;
+            // 岩の下端が砂に少し沈み込むよう、海底を約0.65上げる。
+            const seabedHeight = -4.17;
+            seabed.position.y = seabedHeight;
             seabed.receiveShadow = false;
             scene.add(seabed);
 
@@ -73,7 +74,7 @@
                 const radius = 8 + Math.random() * 78;
                 pebble.position.set(
                     Math.cos(angle) * radius,
-                    -4.82 + size * 0.12,
+                    seabedHeight + size * 0.12,
                     Math.sin(angle) * radius * 0.72
                 );
                 pebble.rotation.y = Math.random() * Math.PI * 2;
