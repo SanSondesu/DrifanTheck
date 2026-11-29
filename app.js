@@ -306,12 +306,12 @@ let scene, camera, renderer, water, sky;
             // ではなく、実際に毎フレーム GPU へ送られる material.uniforms に登録する。
             // さらに fragmentShader 本体を直接書き換え、反射・屈折を合成した最終色の alpha を制御する。
             water.material.uniforms.uSeabedReveal = SEABED_VIEW_REVEAL;
-            const waterOutputPattern = /gl_FragColor\\s*=\\s*vec4\\(\\s*color\\s*,\\s*1\\.0\\s*\\)\\s*;/g;
+            const waterOutputPattern = /gl_FragColor\s*=\s*vec4\(\s*color\s*,\s*1\.0\s*\)\s*;/g;
             const outputMatches = water.material.fragmentShader.match(waterOutputPattern) || [];
             if (outputMatches.length !== 1) {
                 throw new Error('Water fragment output mismatch: expected 1 final color output, found ' + outputMatches.length);
             }
-            water.material.fragmentShader = 'uniform float uSeabedReveal;\\n' + water.material.fragmentShader.replace(
+            water.material.fragmentShader = 'uniform float uSeabedReveal;\n' + water.material.fragmentShader.replace(
                 waterOutputPattern,
                 'gl_FragColor = vec4( color, mix( 1.0, 0.035, uSeabedReveal ) );'
             );
