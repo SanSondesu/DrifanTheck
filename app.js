@@ -7,16 +7,53 @@ let scene, camera, renderer, water, sky;
         let controls;
         let pmremGenerator;
         let isSeabedViewActive = false;
-        // 透明化するのは水面のアルファ値だけ。カメラ・岩・砂地には触れない。
         const SEABED_VIEW_REVEAL = { value: 0 };
+        let seabedCameraTransition = null;
+        let savedSurfaceCamera = null;
+        let surfaceControlLimits = null;
         function setSeabedView(active) {
-            if (!water || active === isSeabedViewActive) return;
+            if (!water || !camera || !controls || active === isSeabedViewActive) return;
             isSeabedViewActive = active;
+
+            const startPosition = camera.position.clone();
+            const startTarget = controls.target.clone();
+            let endPosition, endTarget;
+
             if (active) {
+                savedSurfaceCamera = {
+                    position: camera.position.clone(),
+                    target: controls.target.clone()
+                };
+                surfaceControlLimits = {
+                    minDistance: controls.minDistance,
+                    maxDistance: controls.maxDistance,
+                    maxPolarAngle: controls.maxPolarAngle
+                };
+                endPosition = new THREE.Vector3(0, -1.35, 6.8);
+                endTarget = new THREE.Vector3(0, -3.92, 0);
+                controls.minDistance = 2;
+                controls.maxDistance = 45;
+                controls.maxPolarAngle = Math.PI - 0.04;
                 water.material.transparent = true;
                 water.material.depthWrite = false;
                 water.material.needsUpdate = true;
+            } else {
+                if (!savedSurfaceCamera) return;
+                endPosition = savedSurfaceCamera.position.clone();
+                endTarget = savedSurfaceCamera.target.clone();
             }
+
+            controls.enabled = false;
+            seabedCameraTransition = {
+                elapsed: 0,
+                duration: 1.8,
+                startPosition,
+                startTarget,
+                endPosition,
+                endTarget,
+                returning: !active
+            };
+
             const button = document.getElementById('seabed-view-btn');
             if (button) {
                 button.textContent = active ? '海面に戻る' : '海底をのぞく';
