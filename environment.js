@@ -1250,7 +1250,35 @@
                     water.material.needsUpdate = true;
                 }
             }
-            // 観察ボタンではカメラや操作状態を変更しない。通常どおり更新する。
-            controls.update();
+            // 海面と海底の間を滑らかに移動。完了後はOrbitControlsで自由に観察できる。
+            if (seabedCameraTransition) {
+                const transition = seabedCameraTransition;
+                transition.elapsed = Math.min(transition.duration, transition.elapsed + deltaSeconds);
+                const linear = transition.elapsed / transition.duration;
+                const eased = linear * linear * (3 - 2 * linear);
+                camera.position.lerpVectors(transition.startPosition, transition.endPosition, eased);
+                controls.target.lerpVectors(transition.startTarget, transition.endTarget, eased);
+                camera.lookAt(controls.target);
+                if (linear >= 1) {
+                    camera.position.copy(transition.endPosition);
+                    controls.target.copy(transition.endTarget);
+                    seabedCameraTransition = null;
+                    if (transition.returning) {
+                        if (surfaceControlLimits) {
+                            controls.minDistance = surfaceControlLimits.minDistance;
+                            controls.maxDistance = surfaceControlLimits.maxDistance;
+                            controls.maxPolarAngle = surfaceControlLimits.maxPolarAngle;
+                        }
+                        savedSurfaceCamera = null;
+                        surfaceControlLimits = null;
+                        controls.enabled = true;
+                    } else {
+                        controls.enabled = true;
+                    }
+                    controls.update();
+                }
+            } else {
+                controls.update();
+            }
             renderer.render(scene, camera);
         }
