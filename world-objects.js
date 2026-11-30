@@ -125,14 +125,32 @@
                 const radius = minRadius + Math.random() * (maxRadius - minRadius);
                 return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
             };
-            // 生き物の配置点を避け、砂地全域へ均等に散らす。岩周辺だけの特別な集中枠は設けない。
+            // 砂地全体へ散らしつつ、ごく弱い群生の偏りを加える。
+            // ほとんどは全域ランダム、約18%だけ近くの配置中心へ寄せる。
             const reservedCreaturePositions = [];
+            const seabedScatterCenters = [];
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 4; col++) {
+                    seabedScatterCenters.push({
+                        x: -420 + col * 280 + (Math.random() - 0.5) * 70,
+                        z: -300 + row * 300 + (Math.random() - 0.5) * 70
+                    });
+                }
+            }
             const randomNonLivingFloorPoint = (clearance = 2.6) => {
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 28; attempt++) {
-                    x = (Math.random() - 0.5) * 1120;
-                    z = (Math.random() - 0.5) * 820;
-                    // 中央の大岩の接地範囲だけは避ける。岩の周囲に物を集める意図ではない。
+                for (let attempt = 0; attempt < 36; attempt++) {
+                    if (Math.random() < 0.18) {
+                        const center = seabedScatterCenters[Math.floor(Math.random() * seabedScatterCenters.length)];
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = Math.sqrt(Math.random()) * 34;
+                        x = center.x + Math.cos(angle) * radius;
+                        z = center.z + Math.sin(angle) * radius;
+                    } else {
+                        x = (Math.random() - 0.5) * 1120;
+                        z = (Math.random() - 0.5) * 820;
+                    }
+                    // 中央の大岩の接地範囲と生き物の周囲は避ける。岩周辺の特別枠は設けない。
                     if (Math.hypot(x, z) < 9.5) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
@@ -547,7 +565,7 @@
                     }
                 }
                 const dummy = new THREE.Object3D();
-                for (let i = 0; i < 560; i++) {
+                for (let i = 0; i < 1000; i++) {
                     const roll = Math.random();
                     const geometryIndex = roll < 0.30 ? 0 : roll < 0.56 ? 1 : roll < 0.76 ? 2 : roll < 0.88 ? 3 : 4;
                     const materialIndex = Math.floor(Math.random() * pebbleMaterials.length);
@@ -580,7 +598,7 @@
             }
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 90; i++) {
+            for (let i = 0; i < 180; i++) {
                 const shell = new THREE.Group();
                 const p = randomNonLivingFloorPoint();
                 const size = 0.17 + Math.random() * 0.19;
@@ -681,7 +699,7 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 54; patch++) {
+            for (let patch = 0; patch < 120; patch++) {
                 const p = randomNonLivingFloorPoint(2.8);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
@@ -739,7 +757,7 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 12; i++) {
+            for (let i = 0; i < 22; i++) {
                 const p = randomNonLivingFloorPoint(2.2);
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
