@@ -51,8 +51,8 @@
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
-            // 岩の下端が砂に少し沈み込むよう、海底を約0.65上げる。
-            const seabedHeight = -3.92;
+            // 岩の下端をさらに砂へ沈め、接地感を高める。
+            const seabedHeight = -3.68;
             seabed.position.y = seabedHeight;
             seabed.receiveShadow = false;
             scene.add(seabed);
@@ -323,12 +323,13 @@
                 // 甲羅は平たい六角形に近い輪郭。丸い球を重ねず、縁の張り出しでカニらしさを出す。
                 g.add(makeCrabCarapace(creatureMats.crab));
                 // 平たい板に見えないよう、背甲の中央に低いドーム状の盛り上がりを重ねる。
+                // 甲羅上面は半球状の一枚面にし、中央の丸い貼り付け跡をなくす。
                 const dorsalDome = new THREE.Mesh(
-                    new THREE.SphereGeometry(1, 20, 12),
+                    new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
                     creatureMats.crab
                 );
-                dorsalDome.scale.set(0.66, 0.19, 0.43);
-                dorsalDome.position.set(0, 0.285, 0.015);
+                dorsalDome.scale.set(0.76, 0.34, 0.52);
+                dorsalDome.position.set(0, 0.20, 0.015);
                 g.add(dorsalDome);
                 // 甲羅の前縁を少し明るくして、硬い外骨格の厚みを見せる。
                 const rim = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.018, 5, 32), creatureMats.crabDark);
@@ -361,15 +362,21 @@
                         makeLimbSegment(leg, [0, 0, 0], [side * spread * 0.52, -0.015, 0.015], 0.082, 0.068, creatureMats.crabDark);
                         makeLimbSegment(leg, [side * spread * 0.52, -0.015, 0.015], [side * spread, -0.055, 0.055], 0.068, 0.043, creatureMats.leg);
                         makeLimbSegment(leg, [side * spread, -0.055, 0.055], [side * (spread + 0.25), -0.145, 0.13], 0.043, 0.010, creatureMats.leg);
-                        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.052, 9, 7), creatureMats.crabDark);
-                        joint.position.set(side * spread, -0.055, 0.055);
-                        leg.add(joint);
+                        // 関節球を外して、節のつながりを滑らかに見せる。
                         g.add(leg);
                         legs.push(leg);
                     }
                 }
-                makeCrabClaw(g, -1, 1.0);
-                makeCrabClaw(g, 1, 0.94);
+                // 前方のハサミは歩脚と分けて見えるよう、腕から手掌へつなぐ。
+                for (const side of [-1, 1]) {
+                    const arm = new THREE.Group();
+                    arm.position.set(side * 0.43, 0.20, -0.28);
+                    makeLimbSegment(arm, [0, 0, 0], [side * 0.20, 0.02, -0.17], 0.085, 0.065, creatureMats.crabDark);
+                    makeLimbSegment(arm, [side * 0.20, 0.02, -0.17], [side * 0.30, -0.015, -0.28], 0.065, 0.052, creatureMats.leg);
+                    g.add(arm);
+                }
+                makeCrabClaw(g, -1, 1.18);
+                makeCrabClaw(g, 1, 1.02);
                 // 腹部の折りたたまれた小さな板（腹節）を下面に。
                 const abdomenShape = new THREE.Shape();
                 abdomenShape.moveTo(-0.16, 0.12);
