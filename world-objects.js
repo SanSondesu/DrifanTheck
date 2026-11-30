@@ -560,7 +560,7 @@
             placeCreature(makeStarfish(), 'Seabed-Starfish', 46, 108);
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 150; i++) {
+            for (let i = 0; i < 100; i++) {
                 const shell = new THREE.Group();
                 const p = randomNonLivingFloorPoint();
                 const size = 0.17 + Math.random() * 0.19;
@@ -661,7 +661,7 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 150; patch++) {
+            for (let patch = 0; patch < 72; patch++) {
                 const p = randomNonLivingFloorPoint();
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
@@ -691,7 +691,7 @@
                         clump.add(leaf);
                     }
                 } else {
-                    const count = type === 'turf' ? 64 + Math.floor(Math.random() * 33) : 12 + Math.floor(Math.random() * 8);
+                    const count = type === 'turf' ? 42 + Math.floor(Math.random() * 17) : 12 + Math.floor(Math.random() * 8);
                     for (let i = 0; i < count; i++) {
                         const angle = Math.random() * Math.PI * 2;
                         const radius = type === 'turf' ? Math.random() * 4.6 : Math.random() * 1.0;
@@ -719,7 +719,7 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 24; i++) {
+            for (let i = 0; i < 14; i++) {
                 const p = randomNonLivingFloorPoint();
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
