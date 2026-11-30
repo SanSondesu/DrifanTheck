@@ -158,36 +158,59 @@
                 const radius = minRadius + Math.random() * (maxRadius - minRadius);
                 return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
             };
-            // 砂地全体へ散らしつつ、ごく弱い群生の偏りを加える。
-            // ほとんどは全域ランダム、約18%だけ近くの配置中心へ寄せる。
+            // 海底オブジェクト全体（石・貝・海藻・流木）は、岩の周辺〜視認しやすい範囲を主にする。
+            // 遠景にも少数を残し、砂地全域が空っぽに見えないようにする。
             const reservedCreaturePositions = [];
-            const seabedScatterCenters = [];
-            for (let row = 0; row < 3; row++) {
-                for (let col = 0; col < 4; col++) {
-                    seabedScatterCenters.push({
-                        x: -420 + col * 280 + (Math.random() - 0.5) * 70,
-                        z: -300 + row * 300 + (Math.random() - 0.5) * 70
-                    });
-                }
+            const seabedScatterCenters = [0, 1, 2, 3].map((i) => {
+                const angle = i * Math.PI * 0.5 + 0.28;
+                const radius = 25 + (i % 2) * 12;
+                return {
+                    x: Math.cos(angle) * radius,
+                    z: Math.sin(angle) * radius * 0.72
+                };
+            });
+            let nonLivingPlacementIndex = 0;
+            const nonLivingDistanceBands = [
+                ...Array(65).fill('near'),
+                ...Array(25).fill('mid'),
+                ...Array(10).fill('far')
+            ];
+            for (let i = nonLivingDistanceBands.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [nonLivingDistanceBands[i], nonLivingDistanceBands[j]] =
+                    [nonLivingDistanceBands[j], nonLivingDistanceBands[i]];
             }
             const randomNonLivingFloorPoint = (clearance = 2.6) => {
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 36; attempt++) {
-                    if (Math.random() < 0.18) {
+                for (let attempt = 0; attempt < 48; attempt++) {
+                    const band = nonLivingDistanceBands[nonLivingPlacementIndex++ % nonLivingDistanceBands.length];
+                    if (band === 'far') {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 155 + Math.random() * 145;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    } else if (band === 'mid') {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 68 + Math.random() * 48;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    } else if (Math.random() < 0.24) {
                         const center = seabedScatterCenters[Math.floor(Math.random() * seabedScatterCenters.length)];
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = Math.sqrt(Math.random()) * 34;
+                        const radius = Math.sqrt(Math.random()) * 18;
                         x = center.x + Math.cos(angle) * radius;
                         z = center.z + Math.sin(angle) * radius;
                     } else {
-                        x = (Math.random() - 0.5) * 1120;
-                        z = (Math.random() - 0.5) * 820;
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 13 + Math.sqrt(Math.random()) * 52;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
                     }
-                    // 中央の大岩の接地範囲と生き物の周囲は避ける。岩周辺の特別枠は設けない。
+                    // 中央の大岩の接地範囲と生き物の周囲は避ける。岩の周囲だけに集中させない。
                     if (Math.hypot(x, z) < 9.5) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
-                        return dx * dx + dz * dz > (clearance + point.radius) ** 2;
+                        return dx * dx + dz * dz > (clearance + point.radius * 0.45) ** 2;
                     });
                     if (valid) break;
                 }
