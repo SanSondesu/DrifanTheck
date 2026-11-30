@@ -147,15 +147,38 @@
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
             function makeLimbSegment(group, start, end, radiusStart, radiusEnd, material) {
+                // 関節間を直線の棒にせず、ゆるく湾曲した先細りの外骨格として造形。
                 const a = new THREE.Vector3(start[0], start[1], start[2]);
                 const b = new THREE.Vector3(end[0], end[1], end[2]);
                 const delta = new THREE.Vector3().subVectors(b, a);
-                const mesh = new THREE.Mesh(
-                    new THREE.CylinderGeometry(radiusEnd, radiusStart, delta.length(), 7, 1),
-                    material
-                );
-                mesh.position.copy(a).add(b).multiplyScalar(0.5);
-                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.clone().normalize());
+                const side = new THREE.Vector3(-delta.z, 0, delta.x).normalize();
+                if (side.lengthSq() < 0.001) side.set(1, 0, 0);
+                const mid = a.clone().add(b).multiplyScalar(0.5).add(side.multiplyScalar(delta.length() * 0.055));
+                const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+                const segments = 7, radial = 8;
+                const frames = curve.computeFrenetFrames(segments, false);
+                const positions = [], indices = [];
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    const point = curve.getPointAt(t);
+                    const radius = radiusStart * (1 - t) + radiusEnd * t;
+                    for (let j = 0; j <= radial; j++) {
+                        const angle = j / radial * Math.PI * 2;
+                        const normal = frames.normals[i].clone().multiplyScalar(Math.cos(angle))
+                            .add(frames.binormals[i].clone().multiplyScalar(Math.sin(angle)));
+                        const v = point.clone().addScaledVector(normal, radius);
+                        positions.push(v.x, v.y, v.z);
+                        if (i < segments && j < radial) {
+                            const n = i * (radial + 1) + j;
+                            indices.push(n, n + radial + 1, n + 1, n + 1, n + radial + 1, n + radial + 2);
+                        }
+                    }
+                }
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geo.setIndex(indices);
+                geo.computeVertexNormals();
+                const mesh = new THREE.Mesh(geo, material);
                 group.add(mesh);
                 return mesh;
             }
@@ -173,8 +196,8 @@
                 shape.quadraticCurveTo(0.34, -0.48, 0, -0.45);
                 shape.quadraticCurveTo(-0.34, -0.48, -0.66, -0.30);
                 const geo = new THREE.ExtrudeGeometry(shape, {
-                    depth: 0.14, bevelEnabled: true, bevelSegments: 3,
-                    steps: 1, bevelSize: 0.055, bevelThickness: 0.045, curveSegments: 8
+                    depth: 0.14, bevelEnabled: true, bevelSegments: 5,
+                    steps: 1, bevelSize: 0.075, bevelThickness: 0.065, curveSegments: 14
                 });
                 geo.rotateX(-Math.PI / 2);
                 geo.computeVertexNormals();
@@ -205,8 +228,9 @@
                 upper.position.set(side * 0.48, 0.18, -0.43);
                 upper.scale.setScalar(size);
                 group.add(upper);
-                makeLimbSegment(upper, [0.08, 0.10, -0.03], [0.27, 0.13, -0.20], 0.055, 0.009, fingerMat);
-                makeLimbSegment(upper, [0.08, -0.09, -0.03], [0.27, -0.11, -0.20], 0.050, 0.008, fingerMat);
+                const mirror = side < 0 ? -1 : 1;
+                makeLimbSegment(upper, [0.08 * mirror, 0.10, -0.03], [0.27 * mirror, 0.13, -0.20], 0.055, 0.009, fingerMat);
+                makeLimbSegment(upper, [0.08 * mirror, -0.09, -0.03], [0.27 * mirror, -0.11, -0.20], 0.050, 0.008, fingerMat);
                 return palm;
             }
 
@@ -261,7 +285,7 @@
                 for (const side of [-1, 1]) {
                     const eyeStalk = new THREE.Group();
                     eyeStalk.position.set(side * 0.12, 0.30, -0.46);
-                    makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.025, 0.12, -0.015], 0.022, 0.014, creatureMats.leg);
+                    makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.02, 0.085, -0.012], 0.018, 0.012, creatureMats.leg);
                     const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
                     eye.scale.set(0.035, 0.035, 0.035);
                     eye.position.set(side * 0.025, 0.14, -0.02);
@@ -311,8 +335,8 @@
                     eyeStalk.position.set(side * 0.25, 0.31, -0.37);
                     makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.015, 0.105, -0.015], 0.022, 0.014, creatureMats.leg);
                     const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
-                    eye.scale.set(0.038, 0.038, 0.038);
-                    eye.position.set(side * 0.015, 0.12, -0.02);
+                    eye.scale.set(0.031, 0.031, 0.031);
+                    eye.position.set(side * 0.02, 0.10, -0.018);
                     eyeStalk.add(eye);
                     g.add(eyeStalk);
                 }
