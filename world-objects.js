@@ -148,11 +148,15 @@
             };
             // 生き物とは別に、石・貝・海藻・流木は海底の外縁近くまで分布させる。
             // 砂面の端（±600 x ±450）から余白を取り、楕円形の海底景観全体へ散らす。
-            const randomNonLivingFloorPoint = () => [
-                (Math.random() - 0.5) * 1120,
-                floorY,
-                (Math.random() - 0.5) * 820
-            ];
+            const randomNonLivingFloorPoint = () => {
+                // 視点周辺の密度を保ちつつ、残りを外縁まで広げて海底全体に連続性を持たせる。
+                if (Math.random() < 0.72) return randomFloorPoint(12, 112);
+                return [
+                    (Math.random() - 0.5) * 1120,
+                    floorY,
+                    (Math.random() - 0.5) * 820
+                ];
+            };
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
             function makeLimbSegment(group, start, end, radiusStart, radiusEnd, material) {
