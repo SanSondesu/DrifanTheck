@@ -41,7 +41,7 @@
                     const u = x / (edgeCanvas.width - 1);
                     const v = y / (edgeCanvas.height - 1);
                     const edgeDistance = Math.min(u, 1 - u, v, 1 - v);
-                    const t = Math.max(0, Math.min(1, edgeDistance / 0.075));
+                    const t = Math.max(0, Math.min(1, edgeDistance / 0.025));
                     const smooth = t * t * (3 - 2 * t);
                     const value = Math.round(smooth * 255);
                     const i = (y * edgeCanvas.width + x) * 4;
@@ -69,7 +69,7 @@
             sandTexture.minFilter = THREE.LinearMipmapLinearFilter;
             sandTexture.magFilter = THREE.LinearFilter;
 
-            const sandGeometry = new THREE.PlaneGeometry(1200, 900, 1, 1);
+            const sandGeometry = new THREE.PlaneGeometry(1600, 1200, 1, 1);
             const sandMaterial = new THREE.MeshStandardMaterial({
                 map: sandTexture,
                 alphaMap: sandEdgeTexture,
