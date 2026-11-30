@@ -184,25 +184,17 @@
             }
 
             function makeCrabCarapace(material) {
-                // 幅広く平たい甲羅。前縁に小さな張り出し、側縁にカニらしい輪郭をつける。
-                const shape = new THREE.Shape();
-                shape.moveTo(-0.66, -0.30);
-                shape.quadraticCurveTo(-0.82, -0.08, -0.72, 0.23);
-                shape.lineTo(-0.57, 0.43);
-                shape.quadraticCurveTo(-0.34, 0.56, 0, 0.52);
-                shape.quadraticCurveTo(0.34, 0.56, 0.57, 0.43);
-                shape.lineTo(0.72, 0.23);
-                shape.quadraticCurveTo(0.82, -0.08, 0.66, -0.30);
-                shape.quadraticCurveTo(0.34, -0.48, 0, -0.45);
-                shape.quadraticCurveTo(-0.34, -0.48, -0.66, -0.30);
-                const geo = new THREE.ExtrudeGeometry(shape, {
-                    depth: 0.14, bevelEnabled: true, bevelSegments: 5,
-                    steps: 1, bevelSize: 0.075, bevelThickness: 0.065, curveSegments: 14
-                });
-                geo.rotateX(-Math.PI / 2);
-                geo.computeVertexNormals();
-                const shell = new THREE.Mesh(geo, material);
-                shell.position.y = 0.22;
+                // 薄い押し出し板ではなく、前後左右に丸みを持つ立体的な背甲。
+                const shell = new THREE.Group();
+                const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), material);
+                dome.scale.set(0.78, 0.34, 0.58);
+                dome.position.set(0, 0.22, 0);
+                shell.add(dome);
+                const lowerRim = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.035, 8, 32), creatureMats.crabDark);
+                lowerRim.rotation.x = Math.PI / 2;
+                lowerRim.scale.set(1.38, 0.91, 1);
+                lowerRim.position.y = 0.105;
+                shell.add(lowerRim);
                 return shell;
             }
 
@@ -275,10 +267,10 @@
                 frontShape.quadraticCurveTo(0, 0.28, 0.18, 0.20);
                 frontShape.quadraticCurveTo(0.34, 0.04, 0.25, -0.18);
                 frontShape.quadraticCurveTo(0, -0.29, -0.25, -0.18);
-                const frontGeo = new THREE.ExtrudeGeometry(frontShape, { depth: 0.13, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.035, bevelThickness: 0.025, steps: 1 });
-                frontGeo.rotateX(-Math.PI / 2);
-                const front = new THREE.Mesh(frontGeo, creatureMats.crab);
-                front.position.set(0, 0.16, -0.29);
+                // 頭胸部は薄い押し出し板をやめ、丸みのある立体形状に。
+                const front = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), creatureMats.crab);
+                front.scale.set(0.29, 0.19, 0.25);
+                front.position.set(0, 0.20, -0.29);
                 g.add(front);
 
                 const eyes = [];
@@ -320,23 +312,8 @@
 
             function makeShoreCrab() {
                 const g = new THREE.Group();
-                // 甲羅は平たい六角形に近い輪郭。丸い球を重ねず、縁の張り出しでカニらしさを出す。
+                // 背甲は一体の丸いドーム。薄い板と貼り付け半球の二重構造を廃止。
                 g.add(makeCrabCarapace(creatureMats.crab));
-                // 平たい板に見えないよう、背甲の中央に低いドーム状の盛り上がりを重ねる。
-                // 甲羅上面は半球状の一枚面にし、中央の丸い貼り付け跡をなくす。
-                const dorsalDome = new THREE.Mesh(
-                    new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
-                    creatureMats.crab
-                );
-                dorsalDome.scale.set(0.76, 0.34, 0.52);
-                dorsalDome.position.set(0, 0.20, 0.015);
-                g.add(dorsalDome);
-                // 甲羅の前縁を少し明るくして、硬い外骨格の厚みを見せる。
-                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.018, 5, 32), creatureMats.crabDark);
-                rim.position.set(0, 0.22, 0.02);
-                rim.rotation.x = Math.PI / 2;
-                rim.scale.set(1.42, 0.80, 1);
-                g.add(rim);
 
                 // 眼柄は細く短く、先端の複眼は小さく。
                 for (const side of [-1, 1]) {
@@ -461,11 +438,19 @@
                 shape.moveTo(points[0][0], points[0][1]);
                 for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
                 shape.closePath();
-                const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.075, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.025, bevelThickness: 0.025, curveSegments: 4 });
+                // 中央盤に厚みを持たせ、腕へなだらかに続く立体的な体にする。
+                const starGeo = new THREE.ExtrudeGeometry(shape, {
+                    depth: 0.22, bevelEnabled: true, bevelSegments: 5, steps: 1,
+                    bevelSize: 0.065, bevelThickness: 0.075, curveSegments: 8
+                });
                 starGeo.rotateX(-Math.PI / 2);
                 const body = new THREE.Mesh(starGeo, creatureMats.star);
-                body.position.y = 0.04;
+                body.position.y = 0.035;
                 g.add(body);
+                const centralDisc = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), creatureMats.star);
+                centralDisc.scale.set(0.25, 0.12, 0.25);
+                centralDisc.position.set(0, 0.205, 0);
+                g.add(centralDisc);
                 // 盤から腕先に向かう小さな粒状突起
                 for (let arm = 0; arm < 5; arm++) {
                     const angle = -Math.PI / 2 + arm * Math.PI * 2 / 5;
