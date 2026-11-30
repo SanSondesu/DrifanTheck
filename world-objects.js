@@ -29,6 +29,36 @@
             }
             ctx.putImageData(image, 0, 0);
 
+            // 砂地の外周をゆるやかに透かし、平面の切れ目が視界に出るのを抑える。
+            // alphaMap は緑チャンネルを不透明度として使うため、白黒のグレースケールで作成。
+            const edgeCanvas = document.createElement('canvas');
+            edgeCanvas.width = 512;
+            edgeCanvas.height = 512;
+            const edgeCtx = edgeCanvas.getContext('2d');
+            const edgeImage = edgeCtx.createImageData(edgeCanvas.width, edgeCanvas.height);
+            for (let y = 0; y < edgeCanvas.height; y++) {
+                for (let x = 0; x < edgeCanvas.width; x++) {
+                    const u = x / (edgeCanvas.width - 1);
+                    const v = y / (edgeCanvas.height - 1);
+                    const edgeDistance = Math.min(u, 1 - u, v, 1 - v);
+                    const t = Math.max(0, Math.min(1, edgeDistance / 0.075));
+                    const smooth = t * t * (3 - 2 * t);
+                    const value = Math.round(smooth * 255);
+                    const i = (y * edgeCanvas.width + x) * 4;
+                    edgeImage.data[i] = value;
+                    edgeImage.data[i + 1] = value;
+                    edgeImage.data[i + 2] = value;
+                    edgeImage.data[i + 3] = 255;
+                }
+            }
+            edgeCtx.putImageData(edgeImage, 0, 0);
+            const sandEdgeTexture = new THREE.CanvasTexture(edgeCanvas);
+            sandEdgeTexture.wrapS = THREE.ClampToEdgeWrapping;
+            sandEdgeTexture.wrapT = THREE.ClampToEdgeWrapping;
+            sandEdgeTexture.generateMipmaps = true;
+            sandEdgeTexture.minFilter = THREE.LinearMipmapLinearFilter;
+            sandEdgeTexture.magFilter = THREE.LinearFilter;
+
             const sandTexture = new THREE.CanvasTexture(canvas);
             sandTexture.wrapS = THREE.RepeatWrapping;
             sandTexture.wrapT = THREE.RepeatWrapping;
@@ -42,6 +72,9 @@
             const sandGeometry = new THREE.PlaneGeometry(1200, 900, 1, 1);
             const sandMaterial = new THREE.MeshStandardMaterial({
                 map: sandTexture,
+                alphaMap: sandEdgeTexture,
+                transparent: true,
+                depthWrite: false,
                 bumpMap: sandTexture,
                 bumpScale: 0.075,
                 color: 0xffffff,
@@ -517,15 +550,27 @@
             // 生き物は岩の周辺〜通常視認範囲を中心に配置し、遠景には少数だけ置く。
             // 近景は少し密度を高めるが、個体同士の距離を確保して自然な余白を残す。
             let creaturePlacementIndex = 0;
+            // 16個体のうち、近景10・中景4・遠景2を基本配分にする。
+            // 種類ごとに遠近が固定されないよう、配置帯の順番だけを毎回シャッフルする。
+            const creatureDistanceBands = [
+                ...Array(10).fill('near'),
+                ...Array(4).fill('mid'),
+                ...Array(2).fill('far')
+            ];
+            for (let i = creatureDistanceBands.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [creatureDistanceBands[i], creatureDistanceBands[j]] =
+                    [creatureDistanceBands[j], creatureDistanceBands[i]];
+            }
             const creatureHabitatCenters = [0, 1, 2].map((i) => {
                 const angle = i * Math.PI * 2 / 3 + 0.35;
                 const radius = 27 + i * 7;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
             function randomCreatureFloorPoint(name) {
-                const index = creaturePlacementIndex++;
-                const isDistant = index % 10 === 0;
-                const isMidRange = !isDistant && index % 4 === 0;
+                const band = creatureDistanceBands[creaturePlacementIndex++] || 'near';
+                const isDistant = band === 'far';
+                const isMidRange = band === 'mid';
                 let x = 0, z = 0, valid = false;
                 for (let attempt = 0; attempt < 48; attempt++) {
                     if (isDistant) {
@@ -538,7 +583,7 @@
                         const radius = 68 + Math.random() * 48;
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
-                    } else if (Math.random() < 0.22) {
+                    } else if (Math.random() < 0.34) {
                         const center = creatureHabitatCenters[Math.floor(Math.random() * creatureHabitatCenters.length)];
                         const angle = Math.random() * Math.PI * 2;
                         const radius = Math.sqrt(Math.random()) * 17;
