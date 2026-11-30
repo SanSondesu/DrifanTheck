@@ -57,7 +57,7 @@
             seabed.receiveShadow = false;
             scene.add(seabed);
 
-            // 砂地の広さを邪魔しない、ごく少量の小石。
+            // 画像の河床のように、大小の石が重なり合う密度を作る。
             const pebbleGeometry = new THREE.SphereGeometry(1, 10, 7);
             const pebbleMaterials = [
                 new THREE.MeshStandardMaterial({ color: 0x777d7d, roughness: 0.96 }),
@@ -69,19 +69,21 @@
                 new THREE.IcosahedronGeometry(1, 1),
                 new THREE.SphereGeometry(1, 9, 6)
             ];
-            for (let i = 0; i < 104; i++) {
+            for (let i = 0; i < 620; i++) {
                 const pebble = new THREE.Mesh(
                     pebbleGeometries[i % pebbleGeometries.length],
                     pebbleMaterials[i % pebbleMaterials.length]
                 );
-                const size = 0.16 + Math.random() * 0.30;
-                pebble.scale.set(size * (1.15 + Math.random() * 0.8) * 1.5, size * 0.34 * 1.5, size * (0.8 + Math.random() * 0.7) * 1.5);
-                const angle = Math.random() * Math.PI * 2;
-                const radius = 14 + Math.random() * 96;
+                // 大半は小石、一部は手のひら大の石としてサイズに明確な幅を持たせる。
+                const size = i % 13 === 0
+                    ? 0.52 + Math.random() * 0.42
+                    : 0.15 + Math.random() * 0.38;
+                const p = randomNonLivingFloorPoint();
+                pebble.scale.set(size * (1.15 + Math.random() * 0.8) * 1.5, size * (0.30 + Math.random() * 0.16) * 1.5, size * (0.8 + Math.random() * 0.7) * 1.5);
                 pebble.position.set(
-                    Math.cos(angle) * radius,
+                    p[0],
                     seabedHeight + size * 0.12,
-                    Math.sin(angle) * radius * 0.72
+                    p[2]
                 );
                 pebble.rotation.y = Math.random() * Math.PI * 2;
                 pebble.rotation.z = (Math.random() - 0.5) * 0.12;
@@ -144,6 +146,13 @@
                 const radius = minRadius + Math.random() * (maxRadius - minRadius);
                 return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
             };
+            // 生き物とは別に、石・貝・海藻・流木は海底の外縁近くまで分布させる。
+            // 砂面の端（±600 x ±450）から余白を取り、楕円形の海底景観全体へ散らす。
+            const randomNonLivingFloorPoint = () => [
+                (Math.random() - 0.5) * 1120,
+                floorY,
+                (Math.random() - 0.5) * 820
+            ];
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
             function makeLimbSegment(group, start, end, radiusStart, radiusEnd, material) {
@@ -268,10 +277,13 @@
                 frontShape.quadraticCurveTo(0.34, 0.04, 0.25, -0.18);
                 frontShape.quadraticCurveTo(0, -0.29, -0.25, -0.18);
                 // 頭胸部は薄い押し出し板をやめ、丸みのある立体形状に。
-                const front = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), creatureMats.crab);
-                front.scale.set(0.29, 0.245, 0.25);
-                front.position.set(0, 0.20, -0.29);
+                const front = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), creatureMats.crab);
+                front.scale.set(0.34, 0.255, 0.31);
+                front.position.set(0, 0.22, -0.31);
                 g.add(front);
+                // 額と口元に丸みを加え、殻口から前半身が自然につながるようにする。
+                addEllipsoid(g, sphereGeo, creatureMats.crabDark, [0, 0.115, -0.49], [0.205, 0.105, 0.105]);
+                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.285, -0.48], [0.245, 0.105, 0.12]);
 
                 const eyes = [];
                 for (const side of [-1, 1]) {
@@ -279,7 +291,7 @@
                     eyeStalk.position.set(side * 0.12, 0.30, -0.46);
                     makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.02, 0.085, -0.012], 0.018, 0.012, creatureMats.leg);
                     const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
-                    eye.scale.set(0.060, 0.060, 0.060);
+                    eye.scale.set(0.072, 0.072, 0.072);
                     eye.position.set(side * 0.025, 0.14, -0.02);
                     eyeStalk.add(eye);
                     g.add(eyeStalk);
@@ -305,7 +317,7 @@
                 makeCrabClaw(g, -1, 1.16);
                 makeCrabClaw(g, 1, 0.88);
                 g.userData.limbMeshes = legs;
-                g.scale.setScalar((0.82 + Math.random() * 0.16) * 1.5);
+                g.scale.setScalar((0.90 + Math.random() * 0.13) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
@@ -533,9 +545,9 @@
             placeCreature(makeStarfish(), 'Seabed-Starfish', 46, 108);
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 48; i++) {
+            for (let i = 0; i < 150; i++) {
                 const shell = new THREE.Group();
-                const p = randomFloorPoint(16, 108);
+                const p = randomNonLivingFloorPoint();
                 const size = 0.17 + Math.random() * 0.19;
                 const shellTone = shellMat[i % shellMat.length];
                 if (i % 2 === 0) {
@@ -634,8 +646,8 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 64; patch++) {
-                const p = randomFloorPoint(18, 108);
+            for (let patch = 0; patch < 150; patch++) {
+                const p = randomNonLivingFloorPoint();
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
                 let type;
@@ -692,8 +704,8 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 5; i++) {
-                const p = randomFloorPoint(30, 105);
+            for (let i = 0; i < 24; i++) {
+                const p = randomNonLivingFloorPoint();
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
                 const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.13, length, 8, 4), creatureMats.wood);
@@ -740,8 +752,9 @@
                 const data = object.userData || {};
                 const phase = data.motionPhase || 0;
                 if (data.motionKind === 'seaweed') {
-                    // 群落全体ではなく、帯状の葉そのものを節ごとに変形させる。
-                    object.rotation.y = Math.sin(time * 0.11 + phase) * 0.006;
+                    // 地面に寝そべる長い葉は「流れるような形」であり、位置も形状も時間で動かさない。
+                    // 短い芝状の葉だけ、ごく小さく揺らして水中らしさを残す。
+                    if (data.seaweedType === 'runner' || data.seaweedType === 'long') continue;
                     object.children.forEach((leaf, index) => {
                         const ribbon = leaf.userData.ribbon;
                         if (!ribbon) return;
