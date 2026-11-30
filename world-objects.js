@@ -66,6 +66,13 @@
                 mat(0x8f7963, 0.9), mat(0xb4a18a, 0.92), mat(0x6f6258, 0.9)
             ];
             const sandPebbleMat = [mat(0x8d8b80), mat(0x6d7778), mat(0xb2a58f)];
+            // 小石用の形状・材質。InstancedMesh生成より前に必ず定義する。
+            const pebbleGeometries = [
+                new THREE.DodecahedronGeometry(1, 1),
+                new THREE.IcosahedronGeometry(1, 1),
+                new THREE.SphereGeometry(1, 10, 7)
+            ];
+            const pebbleMaterials = sandPebbleMat;
             const creatureMats = {
                 shell: mat(0x8a7057, 0.9),
                 shellLight: mat(0xb39a79, 0.88),
