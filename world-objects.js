@@ -269,7 +269,7 @@
                 frontShape.quadraticCurveTo(0, -0.29, -0.25, -0.18);
                 // 頭胸部は薄い押し出し板をやめ、丸みのある立体形状に。
                 const front = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), creatureMats.crab);
-                front.scale.set(0.29, 0.19, 0.25);
+                front.scale.set(0.29, 0.245, 0.25);
                 front.position.set(0, 0.20, -0.29);
                 g.add(front);
 
@@ -279,7 +279,7 @@
                     eyeStalk.position.set(side * 0.12, 0.30, -0.46);
                     makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.02, 0.085, -0.012], 0.018, 0.012, creatureMats.leg);
                     const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
-                    eye.scale.set(0.035, 0.035, 0.035);
+                    eye.scale.set(0.060, 0.060, 0.060);
                     eye.position.set(side * 0.025, 0.14, -0.02);
                     eyeStalk.add(eye);
                     g.add(eyeStalk);
@@ -321,7 +321,7 @@
                     eyeStalk.position.set(side * 0.25, 0.31, -0.37);
                     makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.015, 0.105, -0.015], 0.022, 0.014, creatureMats.leg);
                     const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
-                    eye.scale.set(0.031, 0.031, 0.031);
+                    eye.scale.set(0.058, 0.058, 0.058);
                     eye.position.set(side * 0.02, 0.10, -0.018);
                     eyeStalk.add(eye);
                     g.add(eyeStalk);
@@ -428,39 +428,68 @@
             // 五腕のヒトデ：中央盤から先細りの腕、表面の小さな突起を別パーツで作る。
             function makeStarfish() {
                 const g = new THREE.Group();
+                // ヒトデは円柱を星形に切ったような塊ではなく、
+                // 腕の先端が丸く、中央盤から薄く広がる柔らかな体として造形する。
                 const shape = new THREE.Shape();
                 const points = [];
                 for (let i = 0; i < 10; i++) {
                     const angle = -Math.PI / 2 + i * Math.PI / 5;
-                    const radius = i % 2 === 0 ? 0.52 : 0.22;
-                    points.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+                    const radius = i % 2 === 0 ? 0.58 : 0.235;
+                    points.push(new THREE.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius));
                 }
-                shape.moveTo(points[0][0], points[0][1]);
-                for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+                const midpoints = points.map((p, i) => p.clone().add(points[(i + 1) % points.length]).multiplyScalar(0.5));
+                shape.moveTo(midpoints[midpoints.length - 1].x, midpoints[midpoints.length - 1].y);
+                for (let i = 0; i < points.length; i++) {
+                    const next = midpoints[i];
+                    shape.quadraticCurveTo(points[i].x, points[i].y, next.x, next.y);
+                }
                 shape.closePath();
-                // 中央盤に厚みを持たせ、腕へなだらかに続く立体的な体にする。
+
+                // 全体の厚みを大幅に抑え、縁は小さな丸みだけにする。
                 const starGeo = new THREE.ExtrudeGeometry(shape, {
-                    depth: 0.22, bevelEnabled: true, bevelSegments: 5, steps: 1,
-                    bevelSize: 0.065, bevelThickness: 0.075, curveSegments: 8
+                    depth: 0.045, bevelEnabled: true, bevelSegments: 3, steps: 1,
+                    bevelSize: 0.032, bevelThickness: 0.022, curveSegments: 12
                 });
                 starGeo.rotateX(-Math.PI / 2);
-                const body = new THREE.Mesh(starGeo, creatureMats.star);
-                body.position.y = 0.035;
+                const bodyMat = creatureMats.star.clone();
+                bodyMat.side = THREE.DoubleSide;
+                const body = new THREE.Mesh(starGeo, bodyMat);
+                body.position.y = 0.018;
                 g.add(body);
-                const centralDisc = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), creatureMats.star);
-                centralDisc.scale.set(0.25, 0.12, 0.25);
-                centralDisc.position.set(0, 0.205, 0);
+
+                // 中央盤は小さく、低いドーム状にして腕との段差を作りすぎない。
+                const centralDisc = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), creatureMats.starLight);
+                centralDisc.scale.set(0.205, 0.055, 0.205);
+                centralDisc.position.set(0, 0.092, 0);
                 g.add(centralDisc);
-                // 盤から腕先に向かう小さな粒状突起
+
+                // 腕ごとに粒状の管足・小突起を散らし、模様が厚みに埋もれないよう表面へ出す。
                 for (let arm = 0; arm < 5; arm++) {
                     const angle = -Math.PI / 2 + arm * Math.PI * 2 / 5;
-                    for (let i = 1; i <= 3; i++) {
-                        const r = i * 0.105;
-                        const x = Math.cos(angle) * r;
-                        const z = Math.sin(angle) * r;
-                        addEllipsoid(g, smallSphereGeo, creatureMats.starLight, [x, 0.145, z], [0.035 - i * 0.004, 0.018, 0.035 - i * 0.004]);
+                    const dirX = Math.cos(angle), dirZ = Math.sin(angle);
+                    const sideX = -dirZ, sideZ = dirX;
+                    for (let i = 1; i <= 5; i++) {
+                        const r = 0.105 + i * 0.067;
+                        const spread = 0.025 + i * 0.003;
+                        const x = dirX * r;
+                        const z = dirZ * r;
+                        const bump = new THREE.Mesh(
+                            new THREE.SphereGeometry(1, 10, 8),
+                            i % 2 ? creatureMats.starLight : creatureMats.shellLight
+                        );
+                        bump.scale.set(0.027, 0.018, 0.027);
+                        bump.position.set(x, 0.105 + (i % 2) * 0.004, z);
+                        g.add(bump);
+                        // 腕の両縁に控えめな粒を添えて、五本の腕の形を読み取りやすくする。
+                        for (const sign of [-1, 1]) {
+                            const edge = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), creatureMats.starLight);
+                            edge.scale.set(0.014, 0.012, 0.014);
+                            edge.position.set(x + sideX * spread * sign, 0.096, z + sideZ * spread * sign);
+                            g.add(edge);
+                        }
                     }
                 }
+
                 g.scale.setScalar((0.72 + Math.random() * 0.2) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
