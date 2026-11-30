@@ -69,7 +69,7 @@
                 new THREE.IcosahedronGeometry(1, 1),
                 new THREE.SphereGeometry(1, 9, 6)
             ];
-            for (let i = 0; i < 58; i++) {
+            for (let i = 0; i < 104; i++) {
                 const pebble = new THREE.Mesh(
                     pebbleGeometries[i % pebbleGeometries.length],
                     pebbleMaterials[i % pebbleMaterials.length]
@@ -77,7 +77,7 @@
                 const size = 0.16 + Math.random() * 0.30;
                 pebble.scale.set(size * (1.15 + Math.random() * 0.8) * 1.5, size * 0.34 * 1.5, size * (0.8 + Math.random() * 0.7) * 1.5);
                 const angle = Math.random() * Math.PI * 2;
-                const radius = 8 + Math.random() * 78;
+                const radius = 14 + Math.random() * 96;
                 pebble.position.set(
                     Math.cos(angle) * radius,
                     seabedHeight + size * 0.12,
@@ -139,7 +139,7 @@
                 addEllipsoid(group, smallSphereGeo, material, b, [radius * 1.08, radius * 1.08, radius * 1.08]);
                 return mesh;
             };
-            const randomFloorPoint = (minRadius = 14, maxRadius = 76) => {
+            const randomFloorPoint = (minRadius = 18, maxRadius = 108) => {
                 const angle = Math.random() * Math.PI * 2;
                 const radius = minRadius + Math.random() * (maxRadius - minRadius);
                 return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
@@ -323,22 +323,27 @@
             // のぞいた直後に4種類を見つけられるよう、代表個体だけ初期視点の近くへ。
             // 追加のハゼは広い砂地の別の場所に自然に散らす。
             placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68, [18, 0]);
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 22, 70);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 28, 104);
             placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70, [24, -3]);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 24, 72);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 24, 72);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 30, 106);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 30, 106);
             placeCreature(makeGoby(), 'Seabed-Goby', 22, 74, [20, 4]);
-            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
-            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
-            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74);
+            placeCreature(makeGoby(), 'Seabed-Goby', 30, 108);
+            placeCreature(makeGoby(), 'Seabed-Goby', 30, 108);
+            placeCreature(makeGoby(), 'Seabed-Goby', 30, 108);
             placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72, [26, 2]);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 20, 72);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 20, 72);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 28, 108);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 28, 108);
+            // 広がった砂地にも生き物が点在するよう、遠景側の個体を追加。
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 48, 108);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 46, 108);
+            placeCreature(makeGoby(), 'Seabed-Goby', 48, 110);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', 46, 108);
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 26; i++) {
+            for (let i = 0; i < 48; i++) {
                 const shell = new THREE.Group();
-                const p = randomFloorPoint(12, 78);
+                const p = randomFloorPoint(16, 108);
                 const size = 0.17 + Math.random() * 0.19;
                 const shellTone = shellMat[i % shellMat.length];
                 if (i % 2 === 0) {
@@ -436,8 +441,8 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 28; patch++) {
-                const p = randomFloorPoint(13, 75);
+            for (let patch = 0; patch < 48; patch++) {
+                const p = randomFloorPoint(18, 108);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
                 let type;
@@ -447,9 +452,9 @@
                 else type = 'mixed';                       // 中くらいの葉を混ぜる
 
                 if (type === 'runner') {
-                    const count = 3 + Math.floor(Math.random() * 3);
+                    const count = 4 + Math.floor(Math.random() * 3);
                     for (let i = 0; i < count; i++) {
-                        const length = 5.0 + Math.random() * 4.8;
+                        const length = 6.0 + Math.random() * 5.2;
                         const width = 0.22 + Math.random() * 0.28;
                         const leaf = makeRibbonLeaf(length, width, Math.random() * 6.28, 0.20 + Math.random() * 0.24, true, patch + i);
                         leaf.position.x = (Math.random() - 0.5) * 0.65;
@@ -458,7 +463,7 @@
                         clump.add(leaf);
                     }
                 } else if (type === 'long') {
-                    const count = 5 + Math.floor(Math.random() * 4);
+                    const count = 6 + Math.floor(Math.random() * 4);
                     for (let i = 0; i < count; i++) {
                         const leaf = makeRibbonLeaf(3.0 + Math.random() * 3.2, 0.22 + Math.random() * 0.26,
                             Math.random() * 6.28, 0.34 + Math.random() * 0.3, false, patch + i);
@@ -467,10 +472,10 @@
                         clump.add(leaf);
                     }
                 } else {
-                    const count = type === 'turf' ? 26 + Math.floor(Math.random() * 15) : 10 + Math.floor(Math.random() * 7);
+                    const count = type === 'turf' ? 34 + Math.floor(Math.random() * 17) : 12 + Math.floor(Math.random() * 8);
                     for (let i = 0; i < count; i++) {
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = type === 'turf' ? Math.random() * 2.7 : Math.random() * 0.82;
+                        const radius = type === 'turf' ? Math.random() * 3.4 : Math.random() * 1.0;
                         const leaf = makeRibbonLeaf(
                             type === 'turf' ? 0.38 + Math.random() * 0.72 : 1.15 + Math.random() * 1.9,
                             type === 'turf' ? 0.085 + Math.random() * 0.12 : 0.14 + Math.random() * 0.19,
@@ -495,8 +500,8 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 3; i++) {
-                const p = randomFloorPoint(28, 72);
+            for (let i = 0; i < 5; i++) {
+                const p = randomFloorPoint(30, 105);
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
                 const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.13, length, 8, 4), creatureMats.wood);
