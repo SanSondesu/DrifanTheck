@@ -146,71 +146,205 @@
             };
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
+            function makeLimbSegment(group, start, end, radiusStart, radiusEnd, material) {
+                const a = new THREE.Vector3(start[0], start[1], start[2]);
+                const b = new THREE.Vector3(end[0], end[1], end[2]);
+                const delta = new THREE.Vector3().subVectors(b, a);
+                const mesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radiusEnd, radiusStart, delta.length(), 7, 1),
+                    material
+                );
+                mesh.position.copy(a).add(b).multiplyScalar(0.5);
+                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.clone().normalize());
+                group.add(mesh);
+                return mesh;
+            }
+
+            function makeCrabCarapace(material) {
+                // 幅広く平たい甲羅。前縁に小さな張り出し、側縁にカニらしい輪郭をつける。
+                const shape = new THREE.Shape();
+                shape.moveTo(-0.66, -0.30);
+                shape.quadraticCurveTo(-0.82, -0.08, -0.72, 0.23);
+                shape.lineTo(-0.57, 0.43);
+                shape.quadraticCurveTo(-0.34, 0.56, 0, 0.52);
+                shape.quadraticCurveTo(0.34, 0.56, 0.57, 0.43);
+                shape.lineTo(0.72, 0.23);
+                shape.quadraticCurveTo(0.82, -0.08, 0.66, -0.30);
+                shape.quadraticCurveTo(0.34, -0.48, 0, -0.45);
+                shape.quadraticCurveTo(-0.34, -0.48, -0.66, -0.30);
+                const geo = new THREE.ExtrudeGeometry(shape, {
+                    depth: 0.14, bevelEnabled: true, bevelSegments: 3,
+                    steps: 1, bevelSize: 0.055, bevelThickness: 0.045, curveSegments: 8
+                });
+                geo.rotateX(-Math.PI / 2);
+                geo.computeVertexNormals();
+                const shell = new THREE.Mesh(geo, material);
+                shell.position.y = 0.22;
+                return shell;
+            }
+
+            function makeCrabClaw(group, side, size) {
+                // 手のひらは角の取れた多角形、指は上下に分かれた細い鎌形。
+                const palmShape = new THREE.Shape();
+                palmShape.moveTo(-0.13, -0.12);
+                palmShape.quadraticCurveTo(-0.20, 0.02, -0.10, 0.18);
+                palmShape.quadraticCurveTo(0.03, 0.25, 0.17, 0.12);
+                palmShape.lineTo(0.19, -0.08);
+                palmShape.quadraticCurveTo(0.04, -0.22, -0.13, -0.12);
+                const palmGeo = new THREE.ExtrudeGeometry(palmShape, {
+                    depth: 0.10, bevelEnabled: true, bevelSegments: 2,
+                    bevelSize: 0.035, bevelThickness: 0.025, steps: 1
+                });
+                palmGeo.rotateX(-Math.PI / 2);
+                const palm = new THREE.Mesh(palmGeo, creatureMats.crab);
+                palm.position.set(side * 0.48, 0.18, -0.43);
+                palm.scale.set(size, size, size);
+                group.add(palm);
+                const fingerMat = creatureMats.shellLight;
+                const upper = new THREE.Group();
+                upper.position.set(side * 0.48, 0.18, -0.43);
+                upper.scale.setScalar(size);
+                group.add(upper);
+                makeLimbSegment(upper, [0.08, 0.10, -0.03], [0.27, 0.13, -0.20], 0.055, 0.009, fingerMat);
+                makeLimbSegment(upper, [0.08, -0.09, -0.03], [0.27, -0.11, -0.20], 0.050, 0.008, fingerMat);
+                return palm;
+            }
+
             function makeHermitCrab() {
                 const g = new THREE.Group();
-                addEllipsoid(g, sphereGeo, creatureMats.shell, [0, 0.31, 0.18], [0.48, 0.43, 0.52], [0.08, 0.05, -0.10]);
-                addEllipsoid(g, sphereGeo, creatureMats.shellLight, [-0.04, 0.46, 0.22], [0.36, 0.30, 0.40], [0.08, 0.05, -0.10]);
-                const spiral = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 28), creatureMats.shellDark);
-                spiral.position.set(0.02, 0.52, 0.57);
-                spiral.rotation.x = 0.35;
-                g.add(spiral);
-                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.19, -0.30], [0.27, 0.19, 0.24]);
-                const animatedLimbs = [];
-                for (const side of [-1, 1]) {
-                    addEllipsoid(g, smallSphereGeo, creatureMats.leg, [side * 0.14, 0.37, -0.47], [0.065, 0.105, 0.065]);
-                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.14, 0.43, -0.515], [0.052, 0.057, 0.045]);
-                    addEllipsoid(g, smallSphereGeo, creatureMats.shellLight, [side * 0.155, 0.45, -0.55], [0.014, 0.016, 0.012]);
-                    const antennaCurve = new THREE.QuadraticBezierCurve3(
-                        new THREE.Vector3(side * 0.09, 0.32, -0.49),
-                        new THREE.Vector3(side * 0.17, 0.40, -0.59),
-                        new THREE.Vector3(side * 0.22, 0.34, -0.62)
-                    );
-                    g.add(new THREE.Mesh(new THREE.TubeGeometry(antennaCurve, 7, 0.012, 5, false), creatureMats.shellLight));
-                    for (let leg = 0; leg < 2; leg++) {
-                        const z = -0.22 + leg * 0.23;
-                        const limb = addEllipsoid(g, sphereGeo, creatureMats.leg,
-                            [side * 0.36, 0.105, z], [0.19, 0.075, 0.105], [0, 0, side * -0.18]);
-                        animatedLimbs.push(limb);
-                    }
-                    addEllipsoid(g, sphereGeo, creatureMats.shellLight,
-                        [side * 0.34, 0.19, -0.43], [side === 1 ? 0.15 : 0.115, 0.13, 0.13]);
-                    addEllipsoid(g, sphereGeo, creatureMats.shellDark,
-                        [side * 0.34, 0.13, -0.53], [0.045, 0.035, 0.035]);
+                // 殻は巻貝型の螺塔を持つ一体形状。腹部は殻の中に隠す。
+                const shellProfile = [
+                    new THREE.Vector2(0.00, -0.62), new THREE.Vector2(0.18, -0.58),
+                    new THREE.Vector2(0.34, -0.43), new THREE.Vector2(0.43, -0.20),
+                    new THREE.Vector2(0.42, 0.02), new THREE.Vector2(0.32, 0.23),
+                    new THREE.Vector2(0.20, 0.39), new THREE.Vector2(0.08, 0.49),
+                    new THREE.Vector2(0.00, 0.52)
+                ];
+                const shellGeo = new THREE.LatheGeometry(shellProfile, 28);
+                shellGeo.rotateX(Math.PI / 2);
+                shellGeo.computeVertexNormals();
+                const shell = new THREE.Mesh(shellGeo, creatureMats.shell);
+                shell.position.set(0, 0.43, 0.27);
+                shell.rotation.z = -0.10;
+                g.add(shell);
+                // 巻き貝の成長筋を少数の細い弧で表現。
+                for (let ridge = 0; ridge < 3; ridge++) {
+                    const curve = new THREE.CatmullRomCurve3([
+                        new THREE.Vector3(-0.24 + ridge * 0.07, 0.52, 0.10),
+                        new THREE.Vector3(-0.28 + ridge * 0.08, 0.68, 0.31),
+                        new THREE.Vector3(-0.12 + ridge * 0.08, 0.72, 0.52),
+                        new THREE.Vector3(0.05 + ridge * 0.06, 0.62, 0.63)
+                    ]);
+                    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.009, 5, false), creatureMats.shellLight));
                 }
-                g.userData.limbMeshes = animatedLimbs;
+                // 殻口の縁。
+                const aperture = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 6, 24), creatureMats.shellDark);
+                aperture.position.set(0, 0.35, -0.20);
+                aperture.rotation.x = Math.PI / 2;
+                aperture.scale.set(0.88, 1.0, 1);
+                g.add(aperture);
+
+                // 前半身は小さな硬い頭胸部。左右のハサミは大きさを変える。
+                const frontShape = new THREE.Shape();
+                frontShape.moveTo(-0.25, -0.18);
+                frontShape.quadraticCurveTo(-0.34, 0.04, -0.18, 0.20);
+                frontShape.quadraticCurveTo(0, 0.28, 0.18, 0.20);
+                frontShape.quadraticCurveTo(0.34, 0.04, 0.25, -0.18);
+                frontShape.quadraticCurveTo(0, -0.29, -0.25, -0.18);
+                const frontGeo = new THREE.ExtrudeGeometry(frontShape, { depth: 0.13, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.035, bevelThickness: 0.025, steps: 1 });
+                frontGeo.rotateX(-Math.PI / 2);
+                const front = new THREE.Mesh(frontGeo, creatureMats.crab);
+                front.position.set(0, 0.16, -0.29);
+                g.add(front);
+
+                const eyes = [];
+                for (const side of [-1, 1]) {
+                    const eyeStalk = new THREE.Group();
+                    eyeStalk.position.set(side * 0.12, 0.30, -0.46);
+                    makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.025, 0.12, -0.015], 0.022, 0.014, creatureMats.leg);
+                    const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
+                    eye.scale.set(0.035, 0.035, 0.035);
+                    eye.position.set(side * 0.025, 0.14, -0.02);
+                    eyeStalk.add(eye);
+                    g.add(eyeStalk);
+                    eyes.push(eyeStalk);
+                    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.012, 0.16, 5), creatureMats.shellLight);
+                    antenna.position.set(side * 0.08, 0.36, -0.49);
+                    antenna.rotation.set(-0.55, 0, side * 0.25);
+                    g.add(antenna);
+                }
+                const legs = [];
+                for (const side of [-1, 1]) {
+                    // ヤドカリの歩脚は前方2対が主に見え、後方2対は殻を支えるため短く隠す。
+                    for (let i = 0; i < 2; i++) {
+                        const leg = new THREE.Group();
+                        leg.position.set(side * 0.22, 0.17, -0.20 + i * 0.20);
+                        const sign = side;
+                        makeLimbSegment(leg, [0, 0, 0], [sign * 0.20, -0.045, 0.08], 0.065, 0.045, creatureMats.leg);
+                        makeLimbSegment(leg, [sign * 0.20, -0.045, 0.08], [sign * 0.35, -0.12, 0.16], 0.045, 0.018, creatureMats.leg);
+                        g.add(leg);
+                        legs.push(leg);
+                    }
+                }
+                makeCrabClaw(g, -1, 1.16);
+                makeCrabClaw(g, 1, 0.88);
+                g.userData.limbMeshes = legs;
                 g.scale.setScalar((0.82 + Math.random() * 0.16) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
             }
 
-            // デフォルメした小型カニ：横幅のある丸い甲羅、短いぷっくり脚、丸いハサミ。
             function makeShoreCrab() {
                 const g = new THREE.Group();
-                addEllipsoid(g, sphereGeo, creatureMats.crabDark, [0, 0.17, 0], [0.52, 0.19, 0.40]);
-                addEllipsoid(g, sphereGeo, creatureMats.crab, [0, 0.22, -0.015], [0.48, 0.20, 0.37]);
-                addEllipsoid(g, sphereGeo, creatureMats.crabSpot, [0, 0.31, -0.08], [0.31, 0.045, 0.20]);
-                const animatedLimbs = [];
+                // 甲羅は平たい六角形に近い輪郭。丸い球を重ねず、縁の張り出しでカニらしさを出す。
+                g.add(makeCrabCarapace(creatureMats.crab));
+                // 甲羅の前縁を少し明るくして、硬い外骨格の厚みを見せる。
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.018, 5, 32), creatureMats.crabDark);
+                rim.position.set(0, 0.22, 0.02);
+                rim.rotation.x = Math.PI / 2;
+                rim.scale.set(1.42, 0.80, 1);
+                g.add(rim);
+
+                // 眼柄は細く短く、先端の複眼は小さく。
                 for (const side of [-1, 1]) {
-                    addEllipsoid(g, smallSphereGeo, creatureMats.leg, [side * 0.20, 0.34, -0.29], [0.065, 0.09, 0.06]);
-                    addEllipsoid(g, smallSphereGeo, creatureMats.eye, [side * 0.20, 0.385, -0.33], [0.046, 0.05, 0.04]);
-                    addEllipsoid(g, smallSphereGeo, creatureMats.shellLight, [side * 0.212, 0.402, -0.365], [0.013, 0.014, 0.012]);
-                    for (let leg = 0; leg < 3; leg++) {
-                        const z = -0.12 + leg * 0.18;
-                        const limb = addEllipsoid(g, sphereGeo, creatureMats.leg,
-                            [side * 0.48, 0.105, z], [0.16, 0.065, 0.075], [0, 0, side * (leg - 1) * 0.12]);
-                        animatedLimbs.push(limb);
+                    const eyeStalk = new THREE.Group();
+                    eyeStalk.position.set(side * 0.25, 0.31, -0.37);
+                    makeLimbSegment(eyeStalk, [0, 0, 0], [side * 0.015, 0.105, -0.015], 0.022, 0.014, creatureMats.leg);
+                    const eye = new THREE.Mesh(smallSphereGeo, creatureMats.eye);
+                    eye.scale.set(0.038, 0.038, 0.038);
+                    eye.position.set(side * 0.015, 0.12, -0.02);
+                    eyeStalk.add(eye);
+                    g.add(eyeStalk);
+                }
+
+                const legs = [];
+                // 真のカニの歩脚は左右4対。各脚は太い基部から細い先端へ分節する。
+                for (const side of [-1, 1]) {
+                    for (let i = 0; i < 4; i++) {
+                        const leg = new THREE.Group();
+                        const z = -0.12 + i * 0.16;
+                        leg.position.set(side * 0.57, 0.17, z);
+                        const spread = 0.23 + (i * 0.025);
+                        makeLimbSegment(leg, [0, 0, 0], [side * spread, -0.035, 0.035], 0.075, 0.050, creatureMats.leg);
+                        makeLimbSegment(leg, [side * spread, -0.035, 0.035], [side * (spread + 0.22), -0.13, 0.10], 0.050, 0.014, creatureMats.leg);
+                        g.add(leg);
+                        legs.push(leg);
                     }
-                    addEllipsoid(g, sphereGeo, creatureMats.crab, [side * 0.43, 0.20, -0.29], [0.13, 0.075, 0.12]);
-                    addEllipsoid(g, sphereGeo, creatureMats.crabSpot, [side * 0.57, 0.22, -0.36], [0.14, 0.12, 0.13]);
-                    addEllipsoid(g, sphereGeo, creatureMats.shellLight, [side * 0.61, 0.25, -0.455], [0.055, 0.045, 0.035]);
                 }
-                for (let i = 0; i < 9; i++) {
-                    const x = (Math.random() - 0.5) * 0.54;
-                    const z = (Math.random() - 0.5) * 0.38;
-                    addEllipsoid(g, smallSphereGeo, creatureMats.crabSpot,
-                        [x, 0.395 - Math.abs(x) * 0.10, z], [0.018, 0.009, 0.018]);
-                }
-                g.userData.limbMeshes = animatedLimbs;
+                makeCrabClaw(g, -1, 1.0);
+                makeCrabClaw(g, 1, 0.94);
+                // 腹部の折りたたまれた小さな板（腹節）を下面に。
+                const abdomenShape = new THREE.Shape();
+                abdomenShape.moveTo(-0.16, 0.12);
+                abdomenShape.quadraticCurveTo(0, -0.20, 0.16, 0.12);
+                abdomenShape.lineTo(-0.16, 0.12);
+                const abdomenGeo = new THREE.ExtrudeGeometry(abdomenShape, { depth: 0.045, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.015, bevelThickness: 0.012 });
+                abdomenGeo.rotateX(-Math.PI / 2);
+                const abdomen = new THREE.Mesh(abdomenGeo, creatureMats.crabDark);
+                abdomen.position.set(0, 0.10, 0.22);
+                g.add(abdomen);
+
+                g.userData.limbMeshes = legs;
                 g.scale.setScalar((0.88 + Math.random() * 0.16) * 1.5);
                 g.rotation.y = Math.random() * Math.PI * 2;
                 return g;
