@@ -355,7 +355,7 @@ let scene, camera, renderer, water, sky;
             }
             water.material.fragmentShader = 'uniform float uSeabedReveal;\n' + water.material.fragmentShader.replace(
                 waterOutputPattern,
-                'gl_FragColor = vec4( $1, mix( alpha, 0.25, uSeabedReveal ) );'
+                'gl_FragColor = vec4( $1, mix( alpha, 0.20, uSeabedReveal ) );'
             );
             water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v7-water-alpha-output';
             water.material.needsUpdate = true;
