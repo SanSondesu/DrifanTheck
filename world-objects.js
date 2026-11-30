@@ -29,40 +29,10 @@
             }
             ctx.putImageData(image, 0, 0);
 
-            // 砂地の外周をゆるやかに透かし、平面の切れ目が視界に出るのを抑える。
-            // alphaMap は緑チャンネルを不透明度として使うため、白黒のグレースケールで作成。
-            const edgeCanvas = document.createElement('canvas');
-            edgeCanvas.width = 512;
-            edgeCanvas.height = 512;
-            const edgeCtx = edgeCanvas.getContext('2d');
-            const edgeImage = edgeCtx.createImageData(edgeCanvas.width, edgeCanvas.height);
-            for (let y = 0; y < edgeCanvas.height; y++) {
-                for (let x = 0; x < edgeCanvas.width; x++) {
-                    const u = x / (edgeCanvas.width - 1);
-                    const v = y / (edgeCanvas.height - 1);
-                    const edgeDistance = Math.min(u, 1 - u, v, 1 - v);
-                    const t = Math.max(0, Math.min(1, edgeDistance / 0.025));
-                    const smooth = t * t * (3 - 2 * t);
-                    const value = Math.round(smooth * 255);
-                    const i = (y * edgeCanvas.width + x) * 4;
-                    edgeImage.data[i] = value;
-                    edgeImage.data[i + 1] = value;
-                    edgeImage.data[i + 2] = value;
-                    edgeImage.data[i + 3] = 255;
-                }
-            }
-            edgeCtx.putImageData(edgeImage, 0, 0);
-            const sandEdgeTexture = new THREE.CanvasTexture(edgeCanvas);
-            sandEdgeTexture.wrapS = THREE.ClampToEdgeWrapping;
-            sandEdgeTexture.wrapT = THREE.ClampToEdgeWrapping;
-            sandEdgeTexture.generateMipmaps = true;
-            sandEdgeTexture.minFilter = THREE.LinearMipmapLinearFilter;
-            sandEdgeTexture.magFilter = THREE.LinearFilter;
-
             const sandTexture = new THREE.CanvasTexture(canvas);
             sandTexture.wrapS = THREE.RepeatWrapping;
             sandTexture.wrapT = THREE.RepeatWrapping;
-            sandTexture.repeat.set(2.15, 1.8);
+            sandTexture.repeat.set(32, 24);
             sandTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
             sandTexture.encoding = THREE.sRGBEncoding;
             sandTexture.generateMipmaps = true;
@@ -72,9 +42,6 @@
             const sandGeometry = new THREE.PlaneGeometry(1600, 1200, 1, 1);
             const sandMaterial = new THREE.MeshStandardMaterial({
                 map: sandTexture,
-                alphaMap: sandEdgeTexture,
-                transparent: true,
-                depthWrite: false,
                 bumpMap: sandTexture,
                 bumpScale: 0.14,
                 color: 0xffffff,
@@ -88,7 +55,10 @@
             seabed.rotation.x = -Math.PI / 2;
             // 岩の下端をさらに砂へ沈め、接地感を高める。
             const seabedHeight = -3.68;
-            seabed.position.y = seabedHeight;
+            seabed.position.set(0, seabedHeight, 0);
+            seabed.frustumCulled = false;
+            seabed.renderOrder = 0;
+            seabed.userData.floorY = seabedHeight;
             seabed.receiveShadow = false;
             scene.add(seabed);
 
