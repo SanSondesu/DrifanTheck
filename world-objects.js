@@ -57,41 +57,6 @@
             seabed.receiveShadow = false;
             scene.add(seabed);
 
-            // 画像の河床のように、大小の石が重なり合う密度を作る。
-            const pebbleGeometry = new THREE.SphereGeometry(1, 10, 7);
-            const pebbleMaterials = [
-                new THREE.MeshStandardMaterial({ color: 0x777d7d, roughness: 0.96 }),
-                new THREE.MeshStandardMaterial({ color: 0x918d82, roughness: 0.98 }),
-                new THREE.MeshStandardMaterial({ color: 0x626f78, roughness: 0.94 })
-            ];
-            const pebbleGeometries = [
-                new THREE.DodecahedronGeometry(1, 0),
-                new THREE.IcosahedronGeometry(1, 1),
-                new THREE.SphereGeometry(1, 9, 6)
-            ];
-            for (let i = 0; i < 620; i++) {
-                const pebble = new THREE.Mesh(
-                    pebbleGeometries[i % pebbleGeometries.length],
-                    pebbleMaterials[i % pebbleMaterials.length]
-                );
-                // 大半は小石、一部は手のひら大の石としてサイズに明確な幅を持たせる。
-                const size = i % 13 === 0
-                    ? 0.52 + Math.random() * 0.42
-                    : 0.15 + Math.random() * 0.38;
-                const p = randomNonLivingFloorPoint();
-                pebble.scale.set(size * (1.15 + Math.random() * 0.8) * 1.5, size * (0.30 + Math.random() * 0.16) * 1.5, size * (0.8 + Math.random() * 0.7) * 1.5);
-                pebble.position.set(
-                    p[0],
-                    seabedHeight + size * 0.12,
-                    p[2]
-                );
-                pebble.rotation.y = Math.random() * Math.PI * 2;
-                pebble.rotation.z = (Math.random() - 0.5) * 0.12;
-                pebble.name = 'SeabedPebble';
-
-                scene.add(pebble);
-            }
-
             // 海底の生き物・漂着物。透明化モードで見えることを前提に、
             // 砂面に接する小さなスケールで配置する。
             const floorY = seabedHeight + 0.035;
@@ -157,6 +122,52 @@
                     (Math.random() - 0.5) * 820
                 ];
             };
+
+            // 石は個別Meshを620個追加せず、形状×材質ごとのInstancedMeshにまとめる。
+            // 描画内容を保ちながらドローコールを最大620回から最大9回へ削減する。
+            {
+                const groups = [];
+                for (let geometryIndex = 0; geometryIndex < pebbleGeometries.length; geometryIndex++) {
+                    for (let materialIndex = 0; materialIndex < pebbleMaterials.length; materialIndex++) {
+                        groups.push({
+                            geometry: pebbleGeometries[geometryIndex],
+                            material: pebbleMaterials[materialIndex],
+                            transforms: []
+                        });
+                    }
+                }
+                const dummy = new THREE.Object3D();
+                for (let i = 0; i < 620; i++) {
+                    const geometryIndex = i % pebbleGeometries.length;
+                    const materialIndex = i % pebbleMaterials.length;
+                    const size = i % 13 === 0
+                        ? 0.52 + Math.random() * 0.42
+                        : 0.15 + Math.random() * 0.38;
+                    const p = randomNonLivingFloorPoint();
+                    dummy.position.set(p[0], seabedHeight + size * 0.12, p[2]);
+                    dummy.scale.set(
+                        size * (1.15 + Math.random() * 0.8) * 1.5,
+                        size * (0.30 + Math.random() * 0.16) * 1.5,
+                        size * (0.8 + Math.random() * 0.7) * 1.5
+                    );
+                    dummy.rotation.set(
+                        0,
+                        Math.random() * Math.PI * 2,
+                        (Math.random() - 0.5) * 0.12
+                    );
+                    dummy.updateMatrix();
+                    groups[geometryIndex * pebbleMaterials.length + materialIndex].transforms.push(dummy.matrix.clone());
+                }
+                for (const group of groups) {
+                    if (!group.transforms.length) continue;
+                    const mesh = new THREE.InstancedMesh(group.geometry, group.material, group.transforms.length);
+                    group.transforms.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+                    mesh.instanceMatrix.needsUpdate = true;
+                    mesh.name = 'SeabedPebbles-Instanced';
+                    mesh.frustumCulled = true;
+                    scene.add(mesh);
+                }
+            }
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
             function makeLimbSegment(group, start, end, radiusStart, radiusEnd, material) {
