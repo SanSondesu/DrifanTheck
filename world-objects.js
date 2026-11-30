@@ -514,10 +514,53 @@
                 return g;
             }
 
-            function placeCreature(group, name, minRadius, maxRadius, preferredPoint = null) {
-                const p = preferredPoint
-                    ? [preferredPoint[0], floorY, preferredPoint[1]]
-                    : randomFloorPoint(minRadius, maxRadius);
+            // 生き物は岩の周辺〜通常視認範囲を中心に配置し、遠景には少数だけ置く。
+            // 近景は少し密度を高めるが、個体同士の距離を確保して自然な余白を残す。
+            let creaturePlacementIndex = 0;
+            const creatureHabitatCenters = [0, 1, 2].map((i) => {
+                const angle = i * Math.PI * 2 / 3 + 0.35;
+                const radius = 27 + i * 7;
+                return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
+            });
+            function randomCreatureFloorPoint(name) {
+                const index = creaturePlacementIndex++;
+                const isDistant = index % 10 === 0;
+                const isMidRange = !isDistant && index % 4 === 0;
+                let x = 0, z = 0, valid = false;
+                for (let attempt = 0; attempt < 48; attempt++) {
+                    if (isDistant) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 155 + Math.random() * 145;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    } else if (isMidRange) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 68 + Math.random() * 48;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    } else if (Math.random() < 0.22) {
+                        const center = creatureHabitatCenters[Math.floor(Math.random() * creatureHabitatCenters.length)];
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = Math.sqrt(Math.random()) * 17;
+                        x = center.x + Math.cos(angle) * radius;
+                        z = center.z + Math.sin(angle) * radius;
+                    } else {
+                        const angle = Math.random() * Math.PI * 2;
+                        const radius = 13 + Math.sqrt(Math.random()) * 52;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    }
+                    if (Math.hypot(x, z) < 10.5) continue;
+                    valid = reservedCreaturePositions.every(point => {
+                        const dx = x - point.x, dz = z - point.z;
+                        return dx * dx + dz * dz > (10.5 + point.radius * 0.45) ** 2;
+                    });
+                    if (valid) break;
+                }
+                return [x, floorY, z];
+            }
+            function placeCreature(group, name) {
+                const p = randomCreatureFloorPoint(name);
                 group.position.set(p[0], floorY, p[2]);
                 reservedCreaturePositions.push({
                     x: p[0], z: p[2],
@@ -537,23 +580,23 @@
             // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
             // のぞいた直後に4種類を見つけられるよう、代表個体だけ初期視点の近くへ。
             // 追加のハゼは広い砂地の別の場所に自然に散らす。
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 18, 68, [18, 0]);
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 28, 104);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 20, 70, [24, -3]);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 30, 106);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 30, 106);
-            placeCreature(makeGoby(), 'Seabed-Goby', 22, 74, [20, 4]);
-            placeCreature(makeGoby(), 'Seabed-Goby', 30, 108);
-            placeCreature(makeGoby(), 'Seabed-Goby', 30, 108);
-            placeCreature(makeGoby(), 'Seabed-Goby', 30, 108);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 18, 72, [26, 2]);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 28, 108);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 28, 108);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab');
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab');
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
+            placeCreature(makeGoby(), 'Seabed-Goby');
+            placeCreature(makeGoby(), 'Seabed-Goby');
+            placeCreature(makeGoby(), 'Seabed-Goby');
+            placeCreature(makeGoby(), 'Seabed-Goby');
+            placeCreature(makeStarfish(), 'Seabed-Starfish');
+            placeCreature(makeStarfish(), 'Seabed-Starfish');
+            placeCreature(makeStarfish(), 'Seabed-Starfish');
             // 広がった砂地にも生き物が点在するよう、遠景側の個体を追加。
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', 48, 108);
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', 46, 108);
-            placeCreature(makeGoby(), 'Seabed-Goby', 48, 110);
-            placeCreature(makeStarfish(), 'Seabed-Starfish', 46, 108);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab');
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
+            placeCreature(makeGoby(), 'Seabed-Goby');
+            placeCreature(makeStarfish(), 'Seabed-Starfish');
 
             // 砂地全域に散らす石。生き物の位置を先に確保してから生成し、重なりを避ける。
             // 角張った岩片を主役にし、丸石は少数だけ混ぜる。
