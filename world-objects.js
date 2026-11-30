@@ -19,11 +19,11 @@
                     const fineRipple = Math.sin(u * 76.0 + v * 29.0 + Math.sin(v * 21.0) * 0.8) * 0.12;
                     const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
                     const grain = (hash - Math.floor(hash) - 0.5) * 8.0;
-                    const shade = broadRipple * 4.8 + fineRipple * 2.0 + grain;
+                    const shade = broadRipple * 10.5 + fineRipple * 5.2 + grain * 2.4;
                     const i = (y * canvas.width + x) * 4;
-                    image.data[i] = Math.max(0, Math.min(255, 181 + shade));
-                    image.data[i + 1] = Math.max(0, Math.min(255, 172 + shade));
-                    image.data[i + 2] = Math.max(0, Math.min(255, 153 + shade * 0.92));
+                    image.data[i] = Math.max(0, Math.min(255, 194 + shade));
+                    image.data[i + 1] = Math.max(0, Math.min(255, 164 + shade));
+                    image.data[i + 2] = Math.max(0, Math.min(255, 126 + shade * 0.86));
                     image.data[i + 3] = 255;
                 }
             }
@@ -76,8 +76,10 @@
                 transparent: true,
                 depthWrite: false,
                 bumpMap: sandTexture,
-                bumpScale: 0.075,
+                bumpScale: 0.14,
                 color: 0xffffff,
+                emissive: 0x30200f,
+                emissiveIntensity: 0.22,
                 roughness: 0.98,
                 metalness: 0.0
             });
