@@ -65,14 +65,19 @@
             const shellMat = [
                 mat(0x8f7963, 0.9), mat(0xb4a18a, 0.92), mat(0x6f6258, 0.9)
             ];
-            const sandPebbleMat = [mat(0x8d8b80), mat(0x6d7778), mat(0xb2a58f)];
+            const sandPebbleMat = [
+                mat(0x77766e, 0.96, { flatShading: true }),
+                mat(0x59615f, 0.97, { flatShading: true }),
+                mat(0x8b8172, 0.96, { flatShading: true }),
+                mat(0x4e5555, 0.98, { flatShading: true })
+            ];
             // 小石用の形状・材質。InstancedMesh生成より前に必ず定義する。
             const pebbleGeometries = [
-                new THREE.DodecahedronGeometry(1, 1),
-                new THREE.IcosahedronGeometry(1, 1),
-                new THREE.OctahedronGeometry(1, 1),
-                new THREE.SphereGeometry(1, 12, 8),
-                new THREE.IcosahedronGeometry(1, 2)
+                new THREE.OctahedronGeometry(1, 0),
+                new THREE.IcosahedronGeometry(1, 0),
+                new THREE.DodecahedronGeometry(1, 0),
+                new THREE.TetrahedronGeometry(1, 0),
+                new THREE.SphereGeometry(1, 10, 7)
             ];
             const pebbleMaterials = sandPebbleMat;
             const creatureMats = {
@@ -120,65 +125,23 @@
                 const radius = minRadius + Math.random() * (maxRadius - minRadius);
                 return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
             };
-            // 生き物とは別に、石・貝・海藻・流木は海底の外縁近くまで分布させる。
-            // 砂面の端（±600 x ±450）から余白を取り、楕円形の海底景観全体へ散らす。
-            // 砂地PlaneGeometry(1200, 900)の実寸に合わせた配置。
-            // 近景・岩の周囲・遠景を分け、4種類すべてが地面全体に存在するようにする。
-            const randomNonLivingFloorPoint = () => {
-                const roll = Math.random();
-                if (roll < 0.34) return randomFloorPoint(12, 112);
-                if (roll < 0.59) {
-                    const angle = Math.random() * Math.PI * 2;
-                    const radius = 5.5 + Math.random() * 25;
-                    return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius];
+            // 生き物の配置点を避け、砂地全域へ均等に散らす。岩周辺だけの特別な集中枠は設けない。
+            const reservedCreaturePositions = [];
+            const randomNonLivingFloorPoint = (clearance = 2.6) => {
+                let x = 0, z = 0, valid = false;
+                for (let attempt = 0; attempt < 28; attempt++) {
+                    x = (Math.random() - 0.5) * 1120;
+                    z = (Math.random() - 0.5) * 820;
+                    // 中央の大岩の接地範囲だけは避ける。岩の周囲に物を集める意図ではない。
+                    if (Math.hypot(x, z) < 9.5) continue;
+                    valid = reservedCreaturePositions.every(point => {
+                        const dx = x - point.x, dz = z - point.z;
+                        return dx * dx + dz * dz > (clearance + point.radius) ** 2;
+                    });
+                    if (valid) break;
                 }
-                return [(Math.random() - 0.5) * 1160, floorY, (Math.random() - 0.5) * 860];
+                return [x, floorY, z];
             };
-
-            // 石は個別Meshを620個追加せず、形状×材質ごとのInstancedMeshにまとめる。
-            // 描画内容を保ちながらドローコールを最大620回から最大9回へ削減する。
-            {
-                const groups = [];
-                for (let geometryIndex = 0; geometryIndex < pebbleGeometries.length; geometryIndex++) {
-                    for (let materialIndex = 0; materialIndex < pebbleMaterials.length; materialIndex++) {
-                        groups.push({
-                            geometry: pebbleGeometries[geometryIndex],
-                            material: pebbleMaterials[materialIndex],
-                            transforms: []
-                        });
-                    }
-                }
-                const dummy = new THREE.Object3D();
-                for (let i = 0; i < 1500; i++) {
-                    const geometryIndex = Math.floor(Math.random() * pebbleGeometries.length);
-                    const materialIndex = Math.floor(Math.random() * pebbleMaterials.length);
-                    const size = i % 11 === 0 ? 0.62 + Math.random() * 0.58
-                        : i % 4 === 0 ? 0.34 + Math.random() * 0.42
-                        : 0.16 + Math.random() * 0.34;
-                    const p = randomNonLivingFloorPoint();
-                    dummy.position.set(p[0], seabedHeight + size * (0.18 + Math.random() * 0.12), p[2]);
-                    const shapeX = 0.78 + Math.random() * 0.72;
-                    const shapeZ = 0.72 + Math.random() * 0.76;
-                    const thickness = 0.48 + Math.random() * 0.58;
-                    dummy.scale.set(size * shapeX * 1.5, size * thickness * 1.5, size * shapeZ * 1.5);
-                    dummy.rotation.set(
-                        (Math.random() - 0.5) * 0.42,
-                        Math.random() * Math.PI * 2,
-                        (Math.random() - 0.5) * 0.42
-                    );
-                    dummy.updateMatrix();
-                    groups[geometryIndex * pebbleMaterials.length + materialIndex].transforms.push(dummy.matrix.clone());
-                }
-                for (const group of groups) {
-                    if (!group.transforms.length) continue;
-                    const mesh = new THREE.InstancedMesh(group.geometry, group.material, group.transforms.length);
-                    group.transforms.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
-                    mesh.instanceMatrix.needsUpdate = true;
-                    mesh.name = 'SeabedPebbles-Instanced';
-                    mesh.frustumCulled = true;
-                    scene.add(mesh);
-                }
-            }
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
             function makeLimbSegment(group, start, end, radiusStart, radiusEnd, material) {
@@ -538,6 +501,10 @@
                     ? [preferredPoint[0], floorY, preferredPoint[1]]
                     : randomFloorPoint(minRadius, maxRadius);
                 group.position.set(p[0], floorY, p[2]);
+                reservedCreaturePositions.push({
+                    x: p[0], z: p[2],
+                    radius: name.includes('Goby') ? 2.8 : name.includes('Starfish') ? 2.2 : 3.2
+                });
                 group.name = name;
                 group.userData.isSeabedLife = true;
                 group.userData.baseY = floorY;
@@ -570,8 +537,50 @@
             placeCreature(makeGoby(), 'Seabed-Goby', 48, 110);
             placeCreature(makeStarfish(), 'Seabed-Starfish', 46, 108);
 
+            // 砂地全域に散らす石。生き物の位置を先に確保してから生成し、重なりを避ける。
+            // 角張った岩片を主役にし、丸石は少数だけ混ぜる。
+            {
+                const groups = [];
+                for (let geometryIndex = 0; geometryIndex < pebbleGeometries.length; geometryIndex++) {
+                    for (let materialIndex = 0; materialIndex < pebbleMaterials.length; materialIndex++) {
+                        groups.push({ geometry: pebbleGeometries[geometryIndex], material: pebbleMaterials[materialIndex], transforms: [] });
+                    }
+                }
+                const dummy = new THREE.Object3D();
+                for (let i = 0; i < 560; i++) {
+                    const roll = Math.random();
+                    const geometryIndex = roll < 0.30 ? 0 : roll < 0.56 ? 1 : roll < 0.76 ? 2 : roll < 0.88 ? 3 : 4;
+                    const materialIndex = Math.floor(Math.random() * pebbleMaterials.length);
+                    const size = i % 13 === 0 ? 0.48 + Math.random() * 0.52
+                        : i % 4 === 0 ? 0.28 + Math.random() * 0.34
+                        : 0.14 + Math.random() * 0.26;
+                    const p = randomNonLivingFloorPoint(1.6);
+                    const sx = 0.72 + Math.random() * 0.82;
+                    const sz = 0.68 + Math.random() * 0.86;
+                    const sy = 0.52 + Math.random() * 0.72;
+                    dummy.position.set(p[0], seabedHeight + size * sy * 0.75, p[2]);
+                    dummy.scale.set(size * sx * 1.45, size * sy * 1.45, size * sz * 1.45);
+                    dummy.rotation.set(
+                        (Math.random() - 0.5) * 0.62,
+                        Math.random() * Math.PI * 2,
+                        (Math.random() - 0.5) * 0.62
+                    );
+                    dummy.updateMatrix();
+                    groups[geometryIndex * pebbleMaterials.length + materialIndex].transforms.push(dummy.matrix.clone());
+                }
+                for (const group of groups) {
+                    if (!group.transforms.length) continue;
+                    const mesh = new THREE.InstancedMesh(group.geometry, group.material, group.transforms.length);
+                    group.transforms.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+                    mesh.instanceMatrix.needsUpdate = true;
+                    mesh.name = 'SeabedPebbles-Instanced';
+                    mesh.frustumCulled = true;
+                    scene.add(mesh);
+                }
+            }
+
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 180; i++) {
+            for (let i = 0; i < 90; i++) {
                 const shell = new THREE.Group();
                 const p = randomNonLivingFloorPoint();
                 const size = 0.17 + Math.random() * 0.19;
@@ -672,8 +681,8 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 120; patch++) {
-                const p = randomNonLivingFloorPoint();
+            for (let patch = 0; patch < 54; patch++) {
+                const p = randomNonLivingFloorPoint(2.8);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
                 let type;
@@ -702,7 +711,7 @@
                         clump.add(leaf);
                     }
                 } else {
-                    const count = type === 'turf' ? 42 + Math.floor(Math.random() * 17) : 12 + Math.floor(Math.random() * 8);
+                    const count = type === 'turf' ? 26 + Math.floor(Math.random() * 13) : 10 + Math.floor(Math.random() * 6);
                     for (let i = 0; i < count; i++) {
                         const angle = Math.random() * Math.PI * 2;
                         const radius = type === 'turf' ? Math.random() * 4.6 : Math.random() * 1.0;
@@ -730,8 +739,8 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 22; i++) {
-                const p = randomNonLivingFloorPoint();
+            for (let i = 0; i < 12; i++) {
+                const p = randomNonLivingFloorPoint(2.2);
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
                 const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.13, length, 8, 4), creatureMats.wood);
