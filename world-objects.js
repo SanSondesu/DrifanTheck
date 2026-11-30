@@ -322,6 +322,14 @@
                 const g = new THREE.Group();
                 // 甲羅は平たい六角形に近い輪郭。丸い球を重ねず、縁の張り出しでカニらしさを出す。
                 g.add(makeCrabCarapace(creatureMats.crab));
+                // 平たい板に見えないよう、背甲の中央に低いドーム状の盛り上がりを重ねる。
+                const dorsalDome = new THREE.Mesh(
+                    new THREE.SphereGeometry(1, 20, 12),
+                    creatureMats.crab
+                );
+                dorsalDome.scale.set(0.66, 0.19, 0.43);
+                dorsalDome.position.set(0, 0.285, 0.015);
+                g.add(dorsalDome);
                 // 甲羅の前縁を少し明るくして、硬い外骨格の厚みを見せる。
                 const rim = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.018, 5, 32), creatureMats.crabDark);
                 rim.position.set(0, 0.22, 0.02);
@@ -349,8 +357,13 @@
                         const z = -0.12 + i * 0.16;
                         leg.position.set(side * 0.57, 0.17, z);
                         const spread = 0.23 + (i * 0.025);
-                        makeLimbSegment(leg, [0, 0, 0], [side * spread, -0.035, 0.035], 0.075, 0.050, creatureMats.leg);
-                        makeLimbSegment(leg, [side * spread, -0.035, 0.035], [side * (spread + 0.22), -0.13, 0.10], 0.050, 0.014, creatureMats.leg);
+                        // 付け根・太い腿節・細い先端の3段階を見せ、脚の節を読み取りやすくする。
+                        makeLimbSegment(leg, [0, 0, 0], [side * spread * 0.52, -0.015, 0.015], 0.082, 0.068, creatureMats.crabDark);
+                        makeLimbSegment(leg, [side * spread * 0.52, -0.015, 0.015], [side * spread, -0.055, 0.055], 0.068, 0.043, creatureMats.leg);
+                        makeLimbSegment(leg, [side * spread, -0.055, 0.055], [side * (spread + 0.25), -0.145, 0.13], 0.043, 0.010, creatureMats.leg);
+                        const joint = new THREE.Mesh(new THREE.SphereGeometry(0.052, 9, 7), creatureMats.crabDark);
+                        joint.position.set(side * spread, -0.055, 0.055);
+                        leg.add(joint);
                         g.add(leg);
                         legs.push(leg);
                     }
@@ -549,7 +562,7 @@
             }
 
             // 海藻群落：形態を3系統に分け、同じ「葉の束」の繰り返しにしない。
-            // 1) 長く横たわって流れる帯状藻、2) 長くゆるく傾く葉、3) 短い芝状の密生群落。
+            // 1) 砂面に寝そべる帯状の葉、2) 低く横へ伸びる長葉、3) 広く密生する短い芝状群落。
             const seaweedPalette = [
                 mat(0x355d4b, 0.94), mat(0x4b7358, 0.92),
                 mat(0x6c8060, 0.93), mat(0x8a9168, 0.94),
@@ -584,8 +597,9 @@
                 leaf.material.side = THREE.DoubleSide;
                 leaf.material.vertexColors = false;
                 if (horizontal) {
+                    leaf.rotation.y = Math.random() * Math.PI * 2;
                     leaf.rotation.x = -Math.PI / 2;
-                    leaf.position.y = 0.025;
+                    leaf.position.y = 0.018;
                 } else {
                     leaf.position.y = 0.025;
                     leaf.rotation.z = (Math.random() - 0.5) * 0.24;
@@ -599,46 +613,45 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 48; patch++) {
+            for (let patch = 0; patch < 64; patch++) {
                 const p = randomFloorPoint(18, 108);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
                 let type;
-                if (typeRoll === 0) type = 'runner';       // 横に長く流れる
-                else if (typeRoll === 1 || typeRoll === 2) type = 'long';    // 長くゆるく傾く
-                else if (typeRoll <= 5) type = 'turf';     // 広い短い芝状の群生地
+                if (typeRoll === 0) type = 'runner';       // 地面に沿って寝そべる長い葉
+                else if (typeRoll === 1) type = 'long';    // 低く横へ伸びる長葉
+                else if (typeRoll <= 5) type = 'turf';     // 広く密生する短い芝状の群生地
                 else type = 'mixed';                       // 中くらいの葉を混ぜる
 
                 if (type === 'runner') {
-                    const count = 4 + Math.floor(Math.random() * 3);
+                    const count = 5 + Math.floor(Math.random() * 4);
                     for (let i = 0; i < count; i++) {
-                        const length = 6.0 + Math.random() * 5.2;
-                        const width = 0.22 + Math.random() * 0.28;
-                        const leaf = makeRibbonLeaf(length, width, Math.random() * 6.28, 0.20 + Math.random() * 0.24, true, patch + i);
+                        const length = 7.0 + Math.random() * 5.8;
+                        const width = 0.24 + Math.random() * 0.30;
+                        const leaf = makeRibbonLeaf(length, width, Math.random() * 6.28, 0.025 + Math.random() * 0.025, true, patch + i);
                         leaf.position.x = (Math.random() - 0.5) * 0.65;
                         leaf.position.z = (Math.random() - 0.5) * 0.9;
-                        leaf.rotation.z = (Math.random() - 0.5) * 0.35;
+                        leaf.rotation.z = (Math.random() - 0.5) * 0.035;
                         clump.add(leaf);
                     }
                 } else if (type === 'long') {
                     const count = 6 + Math.floor(Math.random() * 4);
                     for (let i = 0; i < count; i++) {
-                        const leaf = makeRibbonLeaf(3.0 + Math.random() * 3.2, 0.22 + Math.random() * 0.26,
-                            Math.random() * 6.28, 0.34 + Math.random() * 0.3, false, patch + i);
-                        leaf.rotation.z += (Math.random() - 0.5) * 0.7;
-                        leaf.rotation.x = (Math.random() - 0.5) * 0.25;
+                        const leaf = makeRibbonLeaf(4.0 + Math.random() * 3.5, 0.20 + Math.random() * 0.24,
+                            Math.random() * 6.28, 0.035 + Math.random() * 0.035, true, patch + i);
+                        leaf.rotation.z += (Math.random() - 0.5) * 0.035;
                         clump.add(leaf);
                     }
                 } else {
-                    const count = type === 'turf' ? 34 + Math.floor(Math.random() * 17) : 12 + Math.floor(Math.random() * 8);
+                    const count = type === 'turf' ? 64 + Math.floor(Math.random() * 33) : 12 + Math.floor(Math.random() * 8);
                     for (let i = 0; i < count; i++) {
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = type === 'turf' ? Math.random() * 3.4 : Math.random() * 1.0;
+                        const radius = type === 'turf' ? Math.random() * 4.6 : Math.random() * 1.0;
                         const leaf = makeRibbonLeaf(
-                            type === 'turf' ? 0.38 + Math.random() * 0.72 : 1.15 + Math.random() * 1.9,
+                            type === 'turf' ? 0.30 + Math.random() * 0.90 : 1.15 + Math.random() * 1.9,
                             type === 'turf' ? 0.085 + Math.random() * 0.12 : 0.14 + Math.random() * 0.19,
                             Math.random() * 6.28,
-                            type === 'turf' ? 0.07 + Math.random() * 0.10 : 0.18 + Math.random() * 0.24,
+                            type === 'turf' ? 0.045 + Math.random() * 0.09 : 0.18 + Math.random() * 0.24,
                             false, patch + i
                         );
                         leaf.position.x = Math.cos(angle) * radius;
@@ -707,7 +720,7 @@
                 const phase = data.motionPhase || 0;
                 if (data.motionKind === 'seaweed') {
                     // 群落全体ではなく、帯状の葉そのものを節ごとに変形させる。
-                    object.rotation.y = Math.sin(time * 0.11 + phase) * 0.035;
+                    object.rotation.y = Math.sin(time * 0.11 + phase) * 0.006;
                     object.children.forEach((leaf, index) => {
                         const ribbon = leaf.userData.ribbon;
                         if (!ribbon) return;
@@ -723,7 +736,7 @@
                                 const baseX = base[offset];
                                 const baseY = base[offset + 1];
                                 const baseZ = base[offset + 2];
-                                const bend = Math.pow(t, 1.45) * ribbon.amplitude;
+                                const bend = Math.pow(t, 1.45) * ribbon.amplitude * (ribbon.horizontal ? 0.12 : 1.0);
                                 attribute.array[offset] = baseX + wave * bend * 0.48;
                                 attribute.array[offset + 1] = baseY;
                                 attribute.array[offset + 2] = baseZ + (wave * 0.72 + secondary * 0.28) * bend;
