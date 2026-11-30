@@ -31,7 +31,7 @@ let scene, camera, renderer, water, sky;
                     maxPolarAngle: controls.maxPolarAngle
                 };
                 endPosition = new THREE.Vector3(0, -1.35, 6.8);
-                endTarget = new THREE.Vector3(0, -3.92, 0);
+                endTarget = new THREE.Vector3(0, -3.68, 0);
                 controls.minDistance = 2;
                 controls.maxDistance = 45;
                 controls.maxPolarAngle = Math.PI - 0.04;
@@ -355,7 +355,7 @@ let scene, camera, renderer, water, sky;
             }
             water.material.fragmentShader = 'uniform float uSeabedReveal;\n' + water.material.fragmentShader.replace(
                 waterOutputPattern,
-                'gl_FragColor = vec4( $1, mix( alpha, 0.015, uSeabedReveal ) );'
+                'gl_FragColor = vec4( $1, mix( alpha, 0.12, uSeabedReveal ) );'
             );
             water.material.customProgramCacheKey = () => 'drifantheck-geometric-ocean-waves-v7-water-alpha-output';
             water.material.needsUpdate = true;
