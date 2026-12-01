@@ -1024,10 +1024,10 @@
 
                 if (f.userData.isBottle) {
                     if (f.userData.isSinking) {
-                        // 砂面の頂点変位と同じ式で、任意のXZ地点の実際の高さを返す。
+                        // 砂地メッシュと同一の変位式。PlaneGeometry のローカルYはワールド-Z。
                         const getSandHeightAt = (worldX, worldZ) => {
                             const x = worldX;
-                            const z = -worldZ; // PlaneGeometry のローカルYはワールド -Z に対応
+                            const z = -worldZ;
                             const broadRise =
                                 Math.sin(x * 0.012 + Math.sin(z * 0.009) * 0.7) * 0.48 +
                                 Math.sin(z * 0.016 - x * 0.006) * 0.32 +
@@ -1045,56 +1045,70 @@
 
                         if (!f.userData.hasTouchedSeabed) {
                             f.position.y -= 0.015 * frameScale;
-                            // 沈下中は軽く揺れながら落ちるが、接地時には長軸を水平に寝かせる。
-                            f.rotation.x += 0.006 * frameScale;
-                            f.rotation.z += 0.008 * frameScale;
 
-                            // ボトル本体はローカルX方向に約4.1 units。全長に沿って砂面をサンプリングし、
-                            // 一点だけの判定で片端が砂に埋まる／宙に浮く問題を防ぐ。
-                            const bottleLength = 4.13; // 1.18 × bottleGroup scale 3.5
-                            const bottleRadius = 0.525; // 0.15 × bottleGroup scale 3.5
+                            // ボトルモデルの長軸は生成時点でローカル +X（LatheGeometry を -90°回転）。
+                            // 原点は瓶の底側端。全長を砂面に沿って走査して接地位置を求める。
+                            const bottleLength = 4.13;
+                            const bottleRadius = 0.525;
                             const yaw = f.rotation.y;
                             const axisX = Math.cos(yaw);
                             const axisZ = -Math.sin(yaw);
-                            const samples = 9;
-                            let supportHeight = -Infinity;
+                            const samples = 17;
                             let startHeight = 0;
                             let endHeight = 0;
+                            let requiredLift = 0;
+
                             for (let sample = 0; sample < samples; sample++) {
                                 const t = sample / (samples - 1);
-                                const along = bottleLength * t;
-                                const sampleX = f.position.x + axisX * along;
-                                const sampleZ = f.position.z + axisZ * along;
-                                const height = getSandHeightAt(sampleX, sampleZ);
-                                supportHeight = Math.max(supportHeight, height);
-                                if (sample === 0) startHeight = height;
-                                if (sample === samples - 1) endHeight = height;
+                                const groundY = getSandHeightAt(
+                                    f.position.x + axisX * bottleLength * t,
+                                    f.position.z + axisZ * bottleLength * t
+                                );
+                                if (sample === 0) startHeight = groundY;
+                                if (sample === samples - 1) endHeight = groundY;
+                                const expectedCenterlineY = startHeight + (endHeight - startHeight) * t;
+                                requiredLift = Math.max(requiredLift, groundY - expectedCenterlineY);
                             }
 
-                            // 長軸方向の砂面勾配に合わせてわずかに傾け、全長で接地させる。
-                            const targetRoll = Math.atan2(endHeight - startHeight, bottleLength);
-                            const targetY = supportHeight + bottleRadius - 0.018; // 砂へごく浅く食い込ませ、浮いた隙間を防ぐ
-                            if (f.position.y <= targetY + 0.08) {
+                            // ローカル +X を、砂面の傾斜を含む実際の接地方向へ向ける。
+                            // Euler の rotation.z で無理に倒す旧方式をやめ、Quaternion で姿勢を直接指定。
+                            const targetDirection = new THREE.Vector3(
+                                axisX * bottleLength,
+                                endHeight - startHeight,
+                                axisZ * bottleLength
+                            ).normalize();
+                            const targetQuaternion = new THREE.Quaternion().setFromUnitVectors(
+                                new THREE.Vector3(1, 0, 0),
+                                targetDirection
+                            );
+                            const targetY = startHeight + requiredLift + bottleRadius - 0.012;
+
+                            if (f.position.y <= targetY + 0.10) {
                                 f.position.y = targetY;
-                                f.rotation.x += (0 - f.rotation.x) * 0.28;
-                                f.rotation.z += (targetRoll - f.rotation.z) * 0.28;
-                                if (!f.userData.settlingStartedAt) f.userData.settlingStartedAt = nowMs;
-                                if (nowMs - f.userData.settlingStartedAt >= 650) {
-                                    f.rotation.x = 0;
-                                    f.rotation.z = targetRoll;
+                                if (!f.userData.settlingStartedAt) {
+                                    f.userData.settlingStartedAt = nowMs;
+                                    f.userData.seabedTargetQuaternion = targetQuaternion.clone();
+                                }
+                                // 0.65秒以上かけて、瓶の長軸を砂面に沿う横向きへ確実に倒す。
+                                f.quaternion.slerp(f.userData.seabedTargetQuaternion, 0.24);
+                                const settledAngle = f.quaternion.angleTo(f.userData.seabedTargetQuaternion);
+                                if (nowMs - f.userData.settlingStartedAt >= 650 && settledAngle < 0.025) {
+                                    f.quaternion.copy(f.userData.seabedTargetQuaternion);
                                     f.userData.hasTouchedSeabed = true;
                                     f.userData.seabedTouchTime = nowMs;
-                                    f.userData.settledRotation = f.rotation.clone();
+                                    f.userData.settledQuaternion = f.quaternion.clone();
                                     f.userData.vx = 0;
                                     f.userData.vz = 0;
                                 }
                             }
                         } else if (nowMs - (f.userData.seabedTouchTime || nowMs) >= 2800) {
-                            // 砂の上で横倒しの姿を見せてから、新しい漂流瓶として再配置する。
+                            // 横倒しの状態を見せた後、新しい漂流瓶として再配置。
                             f.userData.isSinking = false;
                             f.userData.hasTouchedSeabed = false;
                             f.userData.seabedTouchTime = 0;
                             f.userData.settlingStartedAt = 0;
+                            f.userData.seabedTargetQuaternion = null;
+                            f.userData.settledQuaternion = null;
                             f.position.x = (Math.random() - 0.5) * 300;
                             f.position.z = (Math.random() - 0.5) * 200 - 20;
                             f.position.y = -0.05;
@@ -1113,7 +1127,9 @@
                             if (letter) letter.visible = true;
                             if (string) string.visible = true;
                         } else {
-                            f.rotation.copy(f.userData.settledRotation || f.rotation);
+                            if (f.userData.settledQuaternion) {
+                                f.quaternion.copy(f.userData.settledQuaternion);
+                            }
                         }
                     } else {
                         f.position.y = -0.05 + Math.sin(time * 1.6 + f.userData.phase) * f.userData.bobHeight + Math.sin(f.position.x*.035+f.position.z*.022+time*.72)*.018;
