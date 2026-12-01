@@ -1040,7 +1040,7 @@
                                 Math.sin(x * 0.34 + Math.sin(z * 0.27) * 0.6) * 0.55 +
                                 Math.sin(z * 0.41 - x * 0.19) * 0.30 +
                                 Math.sin((x + z) * 0.53) * 0.15;
-                            return -3.68 + broadRise * 0.18 + fineUndulation * 0.025 + microTexture * 0.006;
+                            return -3.68 + broadRise * 0.22 + fineUndulation * 0.025 + microTexture * 0.006;
                         };
 
                         if (!f.userData.hasTouchedSeabed) {
