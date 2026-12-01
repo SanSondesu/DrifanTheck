@@ -64,7 +64,7 @@
                 sandPositions.setZ(i,
                     // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。
                     // 急斜面や岩山にはせず、海底らしい緩やかな高低差を視認できる強さにする。
-                    broadRise * 0.18 +
+                    broadRise * 0.22 +
                     fineUndulation * 0.025 +
                     microTexture * 0.006
                 );
