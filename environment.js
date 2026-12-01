@@ -1054,20 +1054,21 @@
                             const axisX = Math.cos(yaw);
                             const axisZ = -Math.sin(yaw);
                             const samples = 17;
-                            let startHeight = 0;
-                            let endHeight = 0;
-                            let requiredLift = 0;
-
+                            const groundSamples = [];
                             for (let sample = 0; sample < samples; sample++) {
                                 const t = sample / (samples - 1);
-                                const groundY = getSandHeightAt(
+                                groundSamples.push(getSandHeightAt(
                                     f.position.x + axisX * bottleLength * t,
                                     f.position.z + axisZ * bottleLength * t
-                                );
-                                if (sample === 0) startHeight = groundY;
-                                if (sample === samples - 1) endHeight = groundY;
+                                ));
+                            }
+                            const startHeight = groundSamples[0];
+                            const endHeight = groundSamples[groundSamples.length - 1];
+                            let requiredLift = 0;
+                            for (let sample = 0; sample < samples; sample++) {
+                                const t = sample / (samples - 1);
                                 const expectedCenterlineY = startHeight + (endHeight - startHeight) * t;
-                                requiredLift = Math.max(requiredLift, groundY - expectedCenterlineY);
+                                requiredLift = Math.max(requiredLift, groundSamples[sample] - expectedCenterlineY);
                             }
 
                             // ローカル +X を、砂面の傾斜を含む実際の接地方向へ向ける。
