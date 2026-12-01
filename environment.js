@@ -1051,8 +1051,8 @@
 
                             // ボトル本体はローカルX方向に約4.1 units。全長に沿って砂面をサンプリングし、
                             // 一点だけの判定で片端が砂に埋まる／宙に浮く問題を防ぐ。
-                            const bottleLength = 4.1 * (f.scale.x || 3.5);
-                            const bottleRadius = 0.525 * (f.scale.y || 3.5);
+                            const bottleLength = 4.13; // 1.18 × bottleGroup scale 3.5
+                            const bottleRadius = 0.525; // 0.15 × bottleGroup scale 3.5
                             const yaw = f.rotation.y;
                             const axisX = Math.cos(yaw);
                             const axisZ = -Math.sin(yaw);
