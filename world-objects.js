@@ -62,9 +62,11 @@
                     Math.sin(z * 0.41 - x * 0.19) * 0.30 +
                     Math.sin((x + z) * 0.53) * 0.15;
                 sandPositions.setZ(i,
-                    broadRise * 0.024 +
-                    fineUndulation * 0.0035 +
-                    microTexture * 0.0018
+                    // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。
+                    // 急斜面や岩山にはせず、海底らしい緩やかな高低差を視認できる強さにする。
+                    broadRise * 0.18 +
+                    fineUndulation * 0.025 +
+                    microTexture * 0.006
                 );
             }
             sandPositions.needsUpdate = true;
