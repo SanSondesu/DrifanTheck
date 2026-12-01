@@ -4,9 +4,11 @@
         // 通常時は水面に隠れ、将来の「のぞく」機能で見せられるよう独立したMeshにする。
         function createSeabed() {
             seabedAnimatedObjects = [];
+            // 広い砂底を一枚の連続した面として見せる、低コントラストの滑らかな砂模様。
+            // タイル反復や粒状ノイズを避け、周期が一致する緩やかな濃淡だけを重ねる。
             const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
+            canvas.width = 1024;
+            canvas.height = 768;
             const ctx = canvas.getContext('2d');
             const image = ctx.createImageData(canvas.width, canvas.height);
 
@@ -14,25 +16,26 @@
                 for (let x = 0; x < canvas.width; x++) {
                     const u = x / canvas.width;
                     const v = y / canvas.height;
-                    const broadRipple = Math.sin(u * 18.0 + Math.sin(v * 8.0) * 1.35 + v * 7.0) * 0.58
-                        + Math.sin(v * 15.0 - u * 5.0) * 0.24;
-                    const fineRipple = Math.sin(u * 76.0 + v * 29.0 + Math.sin(v * 21.0) * 0.8) * 0.12;
-                    const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-                    const grain = (hash - Math.floor(hash) - 0.5) * 8.0;
-                    const shade = broadRipple * 10.5 + fineRipple * 5.2 + grain * 2.4;
+                    const broad = Math.sin(u * Math.PI * 2 * 2 + Math.sin(v * Math.PI * 2 * 2) * 0.28)
+                        * 0.48
+                        + Math.sin(v * Math.PI * 2 * 3 - u * Math.PI * 2 * 2) * 0.30
+                        + Math.sin((u + v) * Math.PI * 2 * 5) * 0.12
+                        + Math.sin((u * 3 - v * 2) * Math.PI * 2) * 0.10;
+                    const shade = broad * 2.2;
                     const i = (y * canvas.width + x) * 4;
-                    image.data[i] = Math.max(0, Math.min(255, 194 + shade));
-                    image.data[i + 1] = Math.max(0, Math.min(255, 164 + shade));
-                    image.data[i + 2] = Math.max(0, Math.min(255, 126 + shade * 0.86));
+                    image.data[i] = Math.max(0, Math.min(255, 193 + shade));
+                    image.data[i + 1] = Math.max(0, Math.min(255, 177 + shade));
+                    image.data[i + 2] = Math.max(0, Math.min(255, 153 + shade));
                     image.data[i + 3] = 255;
                 }
             }
             ctx.putImageData(image, 0, 0);
 
             const sandTexture = new THREE.CanvasTexture(canvas);
-            sandTexture.wrapS = THREE.RepeatWrapping;
-            sandTexture.wrapT = THREE.RepeatWrapping;
-            sandTexture.repeat.set(32, 24);
+            sandTexture.wrapS = THREE.ClampToEdgeWrapping;
+            sandTexture.wrapT = THREE.ClampToEdgeWrapping;
+            // Texture spans the entire floor once: no visible repeating square patches.
+            sandTexture.repeat.set(1, 1);
             sandTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
             sandTexture.encoding = THREE.sRGBEncoding;
             sandTexture.generateMipmaps = true;
@@ -43,10 +46,10 @@
             const sandMaterial = new THREE.MeshStandardMaterial({
                 map: sandTexture,
                 bumpMap: sandTexture,
-                bumpScale: 0.14,
+                bumpScale: 0.018,
                 color: 0xffffff,
-                emissive: 0x30200f,
-                emissiveIntensity: 0.22,
+                emissive: 0x24190f,
+                emissiveIntensity: 0.035,
                 roughness: 0.98,
                 metalness: 0.0
             });
