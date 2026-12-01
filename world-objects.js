@@ -57,7 +57,15 @@
                     Math.sin(x * 0.13 + Math.sin(z * 0.11) * 0.55) * 0.55 +
                     Math.sin(z * 0.16 - x * 0.075) * 0.30 +
                     Math.sin((x - z) * 0.21) * 0.15;
-                sandPositions.setZ(i, broadRise * 0.018 + fineUndulation * 0.0025);
+                const microTexture =
+                    Math.sin(x * 0.34 + Math.sin(z * 0.27) * 0.6) * 0.55 +
+                    Math.sin(z * 0.41 - x * 0.19) * 0.30 +
+                    Math.sin((x + z) * 0.53) * 0.15;
+                sandPositions.setZ(i,
+                    broadRise * 0.024 +
+                    fineUndulation * 0.0035 +
+                    microTexture * 0.0018
+                );
             }
             sandPositions.needsUpdate = true;
             sandGeometry.computeVertexNormals();
