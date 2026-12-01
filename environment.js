@@ -1024,15 +1024,10 @@
 
                 if (f.userData.isBottle) {
                     if (f.userData.isSinking) {
-                        if (!f.userData.hasTouchedSeabed) {
-                            f.position.y -= 0.015 * frameScale;
-                            f.rotation.x += 0.01 * frameScale;
-                            f.rotation.z += 0.01 * frameScale;
-
-                            // Match the actual displaced sand mesh, including its broad and fine relief.
-                            const localSandY = -f.position.z;
-                            const x = f.position.x;
-                            const z = localSandY;
+                        // 砂面の頂点変位と同じ式で、任意のXZ地点の実際の高さを返す。
+                        const getSandHeightAt = (worldX, worldZ) => {
+                            const x = worldX;
+                            const z = -worldZ; // PlaneGeometry のローカルYはワールド -Z に対応
                             const broadRise =
                                 Math.sin(x * 0.012 + Math.sin(z * 0.009) * 0.7) * 0.48 +
                                 Math.sin(z * 0.016 - x * 0.006) * 0.32 +
@@ -1045,24 +1040,61 @@
                                 Math.sin(x * 0.34 + Math.sin(z * 0.27) * 0.6) * 0.55 +
                                 Math.sin(z * 0.41 - x * 0.19) * 0.30 +
                                 Math.sin((x + z) * 0.53) * 0.15;
-                            const sandContactY = -3.68 +
-                                broadRise * 0.024 +
-                                fineUndulation * 0.0035 +
-                                microTexture * 0.0018;
-                            const bottleGroundClearance = 0.42;
-                            if (f.position.y <= sandContactY + bottleGroundClearance) {
-                                f.position.y = sandContactY + bottleGroundClearance;
-                                f.userData.hasTouchedSeabed = true;
-                                f.userData.seabedTouchTime = nowMs;
-                                f.userData.settledRotation = f.rotation.clone();
-                                f.userData.vx = 0;
-                                f.userData.vz = 0;
+                            return -3.68 + broadRise * 0.024 + fineUndulation * 0.0035 + microTexture * 0.0018;
+                        };
+
+                        if (!f.userData.hasTouchedSeabed) {
+                            f.position.y -= 0.015 * frameScale;
+                            // 沈下中は軽く揺れながら落ちるが、接地時には長軸を水平に寝かせる。
+                            f.rotation.x += 0.006 * frameScale;
+                            f.rotation.z += 0.008 * frameScale;
+
+                            // ボトル本体はローカルX方向に約4.1 units。全長に沿って砂面をサンプリングし、
+                            // 一点だけの判定で片端が砂に埋まる／宙に浮く問題を防ぐ。
+                            const bottleLength = 4.1 * (f.scale.x || 3.5);
+                            const bottleRadius = 0.525 * (f.scale.y || 3.5);
+                            const yaw = f.rotation.y;
+                            const axisX = Math.cos(yaw);
+                            const axisZ = -Math.sin(yaw);
+                            const samples = 9;
+                            let supportHeight = -Infinity;
+                            let startHeight = 0;
+                            let endHeight = 0;
+                            for (let sample = 0; sample < samples; sample++) {
+                                const t = sample / (samples - 1);
+                                const along = bottleLength * t;
+                                const sampleX = f.position.x + axisX * along;
+                                const sampleZ = f.position.z + axisZ * along;
+                                const height = getSandHeightAt(sampleX, sampleZ);
+                                supportHeight = Math.max(supportHeight, height);
+                                if (sample === 0) startHeight = height;
+                                if (sample === samples - 1) endHeight = height;
+                            }
+
+                            // 長軸方向の砂面勾配に合わせてわずかに傾け、全長で接地させる。
+                            const targetRoll = -Math.atan2(endHeight - startHeight, bottleLength);
+                            const targetY = supportHeight + bottleRadius + 0.012;
+                            if (f.position.y <= targetY + 0.08) {
+                                f.position.y = targetY;
+                                f.rotation.x += (0 - f.rotation.x) * 0.28;
+                                f.rotation.z += (targetRoll - f.rotation.z) * 0.28;
+                                if (!f.userData.settlingStartedAt) f.userData.settlingStartedAt = nowMs;
+                                if (nowMs - f.userData.settlingStartedAt >= 650) {
+                                    f.rotation.x = 0;
+                                    f.rotation.z = targetRoll;
+                                    f.userData.hasTouchedSeabed = true;
+                                    f.userData.seabedTouchTime = nowMs;
+                                    f.userData.settledRotation = f.rotation.clone();
+                                    f.userData.vx = 0;
+                                    f.userData.vz = 0;
+                                }
                             }
                         } else if (nowMs - (f.userData.seabedTouchTime || nowMs) >= 2800) {
-                            // After resting visibly on the sand, recycle this bottle as a fresh drift bottle.
+                            // 砂の上で横倒しの姿を見せてから、新しい漂流瓶として再配置する。
                             f.userData.isSinking = false;
                             f.userData.hasTouchedSeabed = false;
                             f.userData.seabedTouchTime = 0;
+                            f.userData.settlingStartedAt = 0;
                             f.position.x = (Math.random() - 0.5) * 300;
                             f.position.z = (Math.random() - 0.5) * 200 - 20;
                             f.position.y = -0.05;
@@ -1081,7 +1113,7 @@
                             if (letter) letter.visible = true;
                             if (string) string.visible = true;
                         } else {
-                            f.rotation.y += f.userData.rotSpeed * frameScale * 0.12;
+                            f.rotation.copy(f.userData.settledRotation || f.rotation);
                         }
                     } else {
                         f.position.y = -0.05 + Math.sin(time * 1.6 + f.userData.phase) * f.userData.bobHeight + Math.sin(f.position.x*.035+f.position.z*.022+time*.72)*.018;
