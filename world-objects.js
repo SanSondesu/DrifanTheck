@@ -44,7 +44,7 @@
 
             // 砂面にごく浅い、長周期の起伏を追加する。
             // 細かなノイズではなく、広くなだらかな高低差だけにして砂の滑らかさを保つ。
-            const sandGeometry = new THREE.PlaneGeometry(1600, 1200, 160, 120);
+            const sandGeometry = new THREE.PlaneGeometry(1600, 1200, 320, 240);
             const sandPositions = sandGeometry.attributes.position;
             for (let i = 0; i < sandPositions.count; i++) {
                 const x = sandPositions.getX(i);
@@ -53,7 +53,11 @@
                     Math.sin(x * 0.012 + Math.sin(z * 0.009) * 0.7) * 0.48 +
                     Math.sin(z * 0.016 - x * 0.006) * 0.32 +
                     Math.sin((x + z) * 0.008) * 0.20;
-                sandPositions.setZ(i, broadRise * 0.012);
+                const fineUndulation =
+                    Math.sin(x * 0.13 + Math.sin(z * 0.11) * 0.55) * 0.55 +
+                    Math.sin(z * 0.16 - x * 0.075) * 0.30 +
+                    Math.sin((x - z) * 0.21) * 0.15;
+                sandPositions.setZ(i, broadRise * 0.018 + fineUndulation * 0.0025);
             }
             sandPositions.needsUpdate = true;
             sandGeometry.computeVertexNormals();
