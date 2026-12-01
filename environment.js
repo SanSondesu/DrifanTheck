@@ -1072,7 +1072,7 @@
                             }
 
                             // 長軸方向の砂面勾配に合わせてわずかに傾け、全長で接地させる。
-                            const targetRoll = -Math.atan2(endHeight - startHeight, bottleLength);
+                            const targetRoll = Math.atan2(endHeight - startHeight, bottleLength);
                             const targetY = supportHeight + bottleRadius + 0.012;
                             if (f.position.y <= targetY + 0.08) {
                                 f.position.y = targetY;
