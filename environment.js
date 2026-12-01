@@ -1024,21 +1024,53 @@
 
                 if (f.userData.isBottle) {
                     if (f.userData.isSinking) {
-                        f.position.y -= 0.015 * frameScale; 
-                        f.rotation.x += 0.01 * frameScale;  
-                        f.rotation.z += 0.01 * frameScale;
-                        
-                        if (f.position.y < -5.0) {
+                        if (!f.userData.hasTouchedSeabed) {
+                            f.position.y -= 0.015 * frameScale;
+                            f.rotation.x += 0.01 * frameScale;
+                            f.rotation.z += 0.01 * frameScale;
+
+                            // Match the actual displaced sand mesh, including its broad and fine relief.
+                            const localSandY = -f.position.z;
+                            const x = f.position.x;
+                            const z = localSandY;
+                            const broadRise =
+                                Math.sin(x * 0.012 + Math.sin(z * 0.009) * 0.7) * 0.48 +
+                                Math.sin(z * 0.016 - x * 0.006) * 0.32 +
+                                Math.sin((x + z) * 0.008) * 0.20;
+                            const fineUndulation =
+                                Math.sin(x * 0.13 + Math.sin(z * 0.11) * 0.55) * 0.55 +
+                                Math.sin(z * 0.16 - x * 0.075) * 0.30 +
+                                Math.sin((x - z) * 0.21) * 0.15;
+                            const microTexture =
+                                Math.sin(x * 0.34 + Math.sin(z * 0.27) * 0.6) * 0.55 +
+                                Math.sin(z * 0.41 - x * 0.19) * 0.30 +
+                                Math.sin((x + z) * 0.53) * 0.15;
+                            const sandContactY = -3.68 +
+                                broadRise * 0.024 +
+                                fineUndulation * 0.0035 +
+                                microTexture * 0.0018;
+                            const bottleGroundClearance = 0.42;
+                            if (f.position.y <= sandContactY + bottleGroundClearance) {
+                                f.position.y = sandContactY + bottleGroundClearance;
+                                f.userData.hasTouchedSeabed = true;
+                                f.userData.seabedTouchTime = nowMs;
+                                f.userData.settledRotation = f.rotation.clone();
+                                f.userData.vx = 0;
+                                f.userData.vz = 0;
+                            }
+                        } else if (nowMs - (f.userData.seabedTouchTime || nowMs) >= 2800) {
+                            // After resting visibly on the sand, recycle this bottle as a fresh drift bottle.
                             f.userData.isSinking = false;
-                            
+                            f.userData.hasTouchedSeabed = false;
+                            f.userData.seabedTouchTime = 0;
                             f.position.x = (Math.random() - 0.5) * 300;
                             f.position.z = (Math.random() - 0.5) * 200 - 20;
                             f.position.y = -0.05;
-                            
+
                             f.rotation.set(0, 0, 0);
                             f.userData.vx = f.userData.baseSpeedX;
                             f.userData.vz = f.userData.baseSpeedZ;
-                            
+
                             f.userData.message = PRESET_MESSAGES[Math.floor(Math.random() * PRESET_MESSAGES.length)];
                             f.userData.encounterId = null;
 
@@ -1048,6 +1080,8 @@
                             if (cork) cork.visible = true;
                             if (letter) letter.visible = true;
                             if (string) string.visible = true;
+                        } else {
+                            f.rotation.y += f.userData.rotSpeed * frameScale * 0.12;
                         }
                     } else {
                         f.position.y = -0.05 + Math.sin(time * 1.6 + f.userData.phase) * f.userData.bobHeight + Math.sin(f.position.x*.035+f.position.z*.022+time*.72)*.018;
