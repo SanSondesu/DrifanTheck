@@ -42,9 +42,10 @@
             sandTexture.minFilter = THREE.LinearMipmapLinearFilter;
             sandTexture.magFilter = THREE.LinearFilter;
 
-            // 砂面にごく浅い、長周期の起伏を追加する。
-            // 細かなノイズではなく、広くなだらかな高低差だけにして砂の滑らかさを保つ。
-            const sandGeometry = new THREE.PlaneGeometry(1600, 1200, 320, 240);
+            // のぞく視点から遠景で砂地の端が見えにくいよう、床面を1.5倍に拡張。
+            // 分割数も増やし、頂点間隔を約5→約6ワールド単位に保って起伏の形を維持する。
+            // 中心位置・基準高さ・起伏関数・海底オブジェクトの配置範囲は変更しない。
+            const sandGeometry = new THREE.PlaneGeometry(2400, 1800, 400, 300);
             const sandPositions = sandGeometry.attributes.position;
             for (let i = 0; i < sandPositions.count; i++) {
                 const x = sandPositions.getX(i);
