@@ -175,8 +175,8 @@
             });
             let nonLivingPlacementIndex = 0;
             const nonLivingDistanceBands = [
-                ...Array(45).fill('near'),
-                ...Array(45).fill('mid'),
+                ...Array(65).fill('near'),
+                ...Array(25).fill('mid'),
                 ...Array(10).fill('far')
             ];
             for (let i = nonLivingDistanceBands.length - 1; i > 0; i--) {
@@ -190,13 +190,14 @@
                     const band = nonLivingDistanceBands[nonLivingPlacementIndex++ % nonLivingDistanceBands.length];
                     if (band === 'far') {
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = 155 + Math.random() * 145;
+                        // 中景の外側から遠景へ密度が自然に薄まるよう、遠景開始位置を重ねる。
+                        const radius = 92 + Math.random() * 178;
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     } else if (band === 'mid') {
                         const angle = Math.random() * Math.PI * 2;
-                        // 中景を岩の周囲まで近づけ、近景と同程度の面積密度で配置する。
-                        const radius = 42 + Math.random() * 40;
+                        // 近景の密度を保ちつつ、中景を広げて近景・遠景の配置帯を滑らかに重ねる。
+                        const radius = 42 + Math.random() * 63;
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     } else if (Math.random() < 0.24) {
@@ -581,8 +582,8 @@
             // 16個体のうち、近景10・中景4・遠景2を基本配分にする。
             // 種類ごとに遠近が固定されないよう、配置帯の順番だけを毎回シャッフルする。
             const creatureDistanceBands = [
-                ...Array(7).fill('near'),
-                ...Array(7).fill('mid'),
+                ...Array(10).fill('near'),
+                ...Array(4).fill('mid'),
                 ...Array(2).fill('far')
             ];
             for (let i = creatureDistanceBands.length - 1; i > 0; i--) {
@@ -603,13 +604,13 @@
                 for (let attempt = 0; attempt < 48; attempt++) {
                     if (isDistant) {
                         const angle = Math.random() * Math.PI * 2;
-                        const radius = 155 + Math.random() * 145;
+                        const radius = 92 + Math.random() * 178;
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     } else if (isMidRange) {
                         const angle = Math.random() * Math.PI * 2;
-                        // 生き物も中景へ分散し、手前だけに偏らないようにする。
-                        const radius = 42 + Math.random() * 40;
+                        // 近景の個体数を戻し、中景は近景と重なる距離帯へ配置して密度差を緩和。
+                        const radius = 42 + Math.random() * 53;
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     } else if (Math.random() < 0.34) {
