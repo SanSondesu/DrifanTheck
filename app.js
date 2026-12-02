@@ -39,21 +39,11 @@ let scene, camera, renderer, water, sky;
                 water.material.depthWrite = false;
                 water.material.needsUpdate = true;
 
-                // のぞくモードだけ水中の遠景減衰を有効化。
-                // 手前の視認性を保ちつつ、遠い砂地の端を水中の霞へ自然に溶け込ませる。
-                if (scene && scene.fog instanceof THREE.FogExp2) {
-                    scene.fog.color.setHex(0x85877f);
-                    scene.fog.density = 0.018;
-                }
             } else {
                 if (!savedSurfaceCamera) return;
                 endPosition = savedSurfaceCamera.position.clone();
                 endTarget = savedSurfaceCamera.target.clone();
 
-                // 通常の海面表示では従来どおりフォグを無効に戻す。
-                if (scene && scene.fog instanceof THREE.FogExp2) {
-                    scene.fog.density = 0.000;
-                }
             }
 
             controls.enabled = false;
@@ -373,7 +363,7 @@ let scene, camera, renderer, water, sky;
             water.material.needsUpdate = true;
             scene.add(water);
 
-            scene.fog = new THREE.FogExp2(0x8899aa, 0.000);
+            scene.fog = null; // 霧は通常表示・海底表示とも完全に使用しない。
 
             sky = new THREE.Sky();
             sky.scale.setScalar(10000);
