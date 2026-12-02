@@ -769,24 +769,18 @@
                 mat(0x6c8060, 0.93), mat(0x8a9168, 0.94),
                 mat(0x294f47, 0.96)
             ];
-            function makeRibbonLeaf(length, width, phase, amplitude, horizontal = false, materialIndex = 0) {
-                const segments = Math.max(8, Math.ceil(length * 3));
-                const across = 2;
-                const positions = [];
-                const indices = [];
+            // 芝状・中間型用の共通リボン形状。長さと幅はインスタンス行列で個別に保持する。
+            const instancedLeafGeometry = (() => {
+                const segments = 12, positions = [], indices = [];
                 for (let row = 0; row <= segments; row++) {
                     const t = row / segments;
                     const taper = Math.pow(1 - t, 0.72);
-                    const localWidth = width * (0.18 + 0.82 * Math.sin(Math.PI * (0.08 + t * 0.84))) * (0.72 + 0.28 * taper);
-                    for (let col = 0; col <= across; col++) {
-                        const u = col / across - 0.5;
-                        positions.push(u * localWidth, t * length, 0);
-                    }
+                    const localWidth = 0.5 * (0.18 + 0.82 * Math.sin(Math.PI * (0.08 + t * 0.84))) * (0.72 + 0.28 * taper);
+                    for (let col = 0; col <= 2; col++) positions.push((col / 2 - 0.5) * localWidth, t, 0);
                 }
                 for (let row = 0; row < segments; row++) {
-                    for (let col = 0; col < across; col++) {
-                        const a = row * (across + 1) + col;
-                        const b = a + across + 1;
+                    for (let col = 0; col < 2; col++) {
+                        const a = row * 3 + col, b = a + 3;
                         indices.push(a, b, a + 1, b, b + 1, a + 1);
                     }
                 }
@@ -794,7 +788,12 @@
                 geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
                 geometry.setIndex(indices);
                 geometry.computeVertexNormals();
-                const leaf = new THREE.Mesh(geometry, seaweedPalette[materialIndex % seaweedPalette.length]);
+                return geometry;
+            })();
+            const seaweedInstanceBatches = new Map();
+            const seaweedDummy = new THREE.Object3D();
+            function makeRibbonLeaf(length, width, phase, amplitude, horizontal = false, materialIndex = 0) {
+                const leaf = new THREE.Mesh(instancedLeafGeometry, seaweedPalette[materialIndex % seaweedPalette.length]);
                 leaf.material.side = THREE.DoubleSide;
                 leaf.material.vertexColors = false;
                 if (horizontal) {
@@ -805,10 +804,12 @@
                     leaf.position.y = 0.025;
                     leaf.rotation.z = (Math.random() - 0.5) * 0.24;
                 }
+                leaf.scale.set(width / 0.5, length, 1);
                 leaf.userData.ribbon = {
-                    base: positions.slice(), segments, length, phase, amplitude,
-                    horizontal, frequency: 0.42 + Math.random() * 0.34,
-                    drift: 0.35 + Math.random() * 0.5
+                    phase, amplitude, horizontal,
+                    frequency: 0.42 + Math.random() * 0.34,
+                    drift: 0.35 + Math.random() * 0.5,
+                    materialIndex
                 };
                 return leaf;
             }
@@ -867,8 +868,79 @@
                 clump.userData.motionKind = 'seaweed';
                 clump.userData.motionPhase = Math.random() * Math.PI * 2;
                 clump.userData.seaweedType = type;
-                scene.add(clump);
-                seabedAnimatedObjects.push(clump);
+
+                // 芝状・中間型は材質単位でまとめ、個々の葉をInstancedMeshへ集約する。
+                // runner / long は砂面に沿う既存形状を維持するため、従来どおり個別Meshで残す。
+                if (type === 'turf' || type === 'mixed') {
+                    clump.updateMatrix();
+                    for (const leaf of clump.children) {
+                        const ribbon = leaf.userData.ribbon;
+                        if (!ribbon) continue;
+                        leaf.updateMatrix();
+                        const worldMatrix = new THREE.Matrix4().multiplyMatrices(clump.matrix, leaf.matrix);
+                        const key = type + ':' + ribbon.materialIndex;
+                        if (!seaweedInstanceBatches.has(key)) {
+                            seaweedInstanceBatches.set(key, {
+                                type, materialIndex: ribbon.materialIndex, matrices: [], phases: [],
+                                amplitudes: [], frequencies: []
+                            });
+                        }
+                        const batch = seaweedInstanceBatches.get(key);
+                        batch.matrices.push(worldMatrix.clone());
+                        batch.phases.push(ribbon.phase);
+                        batch.amplitudes.push(ribbon.amplitude);
+                        batch.frequencies.push(ribbon.frequency);
+                    }
+                } else {
+                    scene.add(clump);
+                    seabedAnimatedObjects.push(clump);
+                }
+            }
+
+            // まとめた葉群を少数のInstancedMeshとしてシーンへ追加。
+            // インスタンス属性は後段の頂点シェーダーで使うため、葉ごとの位相・振幅・速度を保持する。
+            for (const batch of seaweedInstanceBatches.values()) {
+                const geometry = instancedLeafGeometry.clone();
+                const count = batch.matrices.length;
+                geometry.setAttribute('aSeaweedPhase', new THREE.InstancedBufferAttribute(new Float32Array(batch.phases), 1));
+                geometry.setAttribute('aSeaweedAmplitude', new THREE.InstancedBufferAttribute(new Float32Array(batch.amplitudes), 1));
+                geometry.setAttribute('aSeaweedFrequency', new THREE.InstancedBufferAttribute(new Float32Array(batch.frequencies), 1));
+                const material = seaweedPalette[batch.materialIndex].clone();
+                material.side = THREE.DoubleSide;
+                material.onBeforeCompile = (shader) => {
+                    shader.uniforms.uSeaweedTime = { value: 0 };
+                    shader.vertexShader = shader.vertexShader
+                        .replace('#include <common>', `#include <common>
+                            attribute float aSeaweedPhase;
+                            attribute float aSeaweedAmplitude;
+                            attribute float aSeaweedFrequency;
+                            uniform float uSeaweedTime;
+                        `)
+                        .replace('#include <begin_vertex>', `#include <begin_vertex>
+                            float seaweedT = clamp(position.y, 0.0, 1.0);
+                            float seaweedBend = pow(seaweedT, 1.45) * aSeaweedAmplitude;
+                            float seaweedWave = sin(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + seaweedT * 3.4);
+                            float seaweedWave2 = sin(uSeaweedTime * (aSeaweedFrequency * 0.63) + aSeaweedPhase * 1.7 + seaweedT * 5.1);
+                            transformed.x += seaweedWave * seaweedBend * 0.48;
+                            transformed.z += (seaweedWave * 0.72 + seaweedWave2 * 0.28) * seaweedBend;
+                        `);
+                    shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+                        objectNormal.x -= sin(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + position.y * 3.4) * aSeaweedAmplitude * 0.22;
+                        objectNormal.z -= cos(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + position.y * 3.4) * aSeaweedAmplitude * 0.12;
+                    `);
+                    material.userData.seaweedShader = shader;
+                };
+                material.customProgramCacheKey = () => 'drifantheck-instanced-seaweed-v1';
+                const mesh = new THREE.InstancedMesh(geometry, material, count);
+                mesh.name = 'Seabed-Seagrass-Instanced-' + batch.type + '-' + batch.materialIndex;
+                mesh.frustumCulled = false;
+                for (let i = 0; i < count; i++) mesh.setMatrixAt(i, batch.matrices[i]);
+                mesh.instanceMatrix.needsUpdate = true;
+                mesh.userData.seaweedInstanced = true;
+                mesh.userData.seaweedType = batch.type;
+                mesh.userData.instanceCount = count;
+                scene.add(mesh);
+                seabedAnimatedObjects.push(mesh);
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
@@ -919,9 +991,12 @@
             for (const object of seabedAnimatedObjects) {
                 const data = object.userData || {};
                 const phase = data.motionPhase || 0;
-                if (data.motionKind === 'seaweed') {
+                if (data.seaweedInstanced) {
+                    const shader = object.material && object.material.userData.seaweedShader;
+                    if (shader) shader.uniforms.uSeaweedTime.value = time;
+                } else if (data.motionKind === 'seaweed') {
                     // 地面に寝そべる長い葉は「流れるような形」であり、位置も形状も時間で動かさない。
-                    // 短い芝状の葉だけ、ごく小さく揺らして水中らしさを残す。
+                    // 個別Meshで残した長葉・runnerのみ、形状も位置も固定する。
                     if (data.seaweedType === 'runner' || data.seaweedType === 'long') continue;
                     object.children.forEach((leaf, index) => {
                         const ribbon = leaf.userData.ribbon;
