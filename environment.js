@@ -1365,4 +1365,44 @@
                 controls.update();
             }
             renderer.render(scene, camera);
+
+            // Lightweight runtime telemetry: rolling FPS plus Three.js draw/memory counters.
+            // GPU execution time is not exposed here; these are CPU frame-rate and renderer counters.
+            if (!window.DrifanPerformance) {
+                window.DrifanPerformance = (() => {
+                    let sampleStart = performance.now();
+                    let sampleFrames = 0;
+                    let snapshot = { fps: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0 };
+                    return {
+                        update: (stamp, activeRenderer, activeScene) => {
+                            sampleFrames++;
+                            snapshot.drawCalls = activeRenderer.info.render.calls;
+                            snapshot.triangles = activeRenderer.info.render.triangles;
+                            snapshot.geometries = activeRenderer.info.memory.geometries;
+                            snapshot.textures = activeRenderer.info.memory.textures;
+                            if (stamp - sampleStart >= 1000) {
+                                snapshot.fps = Math.round(sampleFrames * 1000 / (stamp - sampleStart));
+                                sampleFrames = 0;
+                                sampleStart = stamp;
+                                let animatedBatches = 0, staticBatches = 0, animatedInstances = 0, staticInstances = 0;
+                                activeScene.traverse((object) => {
+                                    if (!object.userData) return;
+                                    if (object.userData.seaweedInstanced) {
+                                        animatedBatches++;
+                                        animatedInstances += object.userData.instanceCount || 0;
+                                    } else if (object.userData.seaweedStaticInstanced) {
+                                        staticBatches++;
+                                        staticInstances += object.userData.instanceCount || 0;
+                                    }
+                                });
+                                snapshot.seaweed = { animatedBatches, animatedInstances, staticBatches, staticInstances };
+                                snapshot.webgl2 = !!activeRenderer.capabilities.isWebGL2;
+                                snapshot.maxTextureSize = activeRenderer.capabilities.maxTextureSize;
+                            }
+                        },
+                        getSnapshot: () => JSON.parse(JSON.stringify(snapshot))
+                    };
+                })();
+            }
+            window.DrifanPerformance.update(now, renderer, scene);
         }
