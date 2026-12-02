@@ -791,7 +791,7 @@
                 return geometry;
             })();
             const seaweedInstanceBatches = new Map();
-            const seaweedDummy = new THREE.Object3D();
+            const seaweedStaticBatches = new Map();
             function makeRibbonLeaf(length, width, phase, amplitude, horizontal = false, materialIndex = 0) {
                 const leaf = new THREE.Mesh(instancedLeafGeometry, seaweedPalette[materialIndex % seaweedPalette.length]);
                 leaf.material.side = THREE.DoubleSide;
@@ -869,19 +869,19 @@
                 clump.userData.motionPhase = Math.random() * Math.PI * 2;
                 clump.userData.seaweedType = type;
 
-                // 芝状・中間型は材質単位でまとめ、個々の葉をInstancedMeshへ集約する。
-                // runner / long は砂面に沿う既存形状を維持するため、従来どおり個別Meshで残す。
-                if (type === 'turf' || type === 'mixed') {
-                    clump.updateMatrix();
-                    for (const leaf of clump.children) {
-                        const ribbon = leaf.userData.ribbon;
-                        if (!ribbon) continue;
-                        leaf.updateMatrix();
-                        const worldMatrix = new THREE.Matrix4().multiplyMatrices(clump.matrix, leaf.matrix);
-                        const key = type + ':' + ribbon.materialIndex;
+                // 全形態を材質ごとに集約する。芝状・中間型は個体別シェーダー属性を持ち、
+                // runner・long は元の横たわる姿勢を行列に焼き込んだ静的インスタンスとして保持。
+                clump.updateMatrix();
+                for (const leaf of clump.children) {
+                    const ribbon = leaf.userData.ribbon;
+                    if (!ribbon) continue;
+                    leaf.updateMatrix();
+                    const worldMatrix = new THREE.Matrix4().multiplyMatrices(clump.matrix, leaf.matrix);
+                    if (type === 'turf' || type === 'mixed') {
+                        const key = String(ribbon.materialIndex);
                         if (!seaweedInstanceBatches.has(key)) {
                             seaweedInstanceBatches.set(key, {
-                                type, materialIndex: ribbon.materialIndex, matrices: [], phases: [],
+                                materialIndex: ribbon.materialIndex, matrices: [], phases: [],
                                 amplitudes: [], frequencies: []
                             });
                         }
@@ -890,15 +890,17 @@
                         batch.phases.push(ribbon.phase);
                         batch.amplitudes.push(ribbon.amplitude);
                         batch.frequencies.push(ribbon.frequency);
+                    } else {
+                        const key = String(ribbon.materialIndex);
+                        if (!seaweedStaticBatches.has(key)) {
+                            seaweedStaticBatches.set(key, { materialIndex: ribbon.materialIndex, matrices: [] });
+                        }
+                        seaweedStaticBatches.get(key).matrices.push(worldMatrix.clone());
                     }
-                } else {
-                    scene.add(clump);
-                    seabedAnimatedObjects.push(clump);
                 }
             }
 
-            // まとめた葉群を少数のInstancedMeshとしてシーンへ追加。
-            // インスタンス属性は後段の頂点シェーダーで使うため、葉ごとの位相・振幅・速度を保持する。
+            // 動く芝状・中間型は材質ごとに1バッチ。位相・振幅・周波数は個体ごとに保持。
             for (const batch of seaweedInstanceBatches.values()) {
                 const geometry = instancedLeafGeometry.clone();
                 const count = batch.matrices.length;
@@ -937,10 +939,27 @@
                 for (let i = 0; i < count; i++) mesh.setMatrixAt(i, batch.matrices[i]);
                 mesh.instanceMatrix.needsUpdate = true;
                 mesh.userData.seaweedInstanced = true;
-                mesh.userData.seaweedType = batch.type;
+                mesh.userData.seaweedType = 'turf-mixed';
                 mesh.userData.instanceCount = count;
                 scene.add(mesh);
                 seabedAnimatedObjects.push(mesh);
+            }
+
+            // 横たわる長葉・帯状葉も材質ごとに静的InstancedMeshへ統合。
+            // 各葉の位置・回転・長さ・幅は既存の個別行列をそのまま使い、横向きの姿を維持する。
+            for (const batch of seaweedStaticBatches.values()) {
+                const mesh = new THREE.InstancedMesh(
+                    instancedLeafGeometry,
+                    seaweedPalette[batch.materialIndex],
+                    batch.matrices.length
+                );
+                mesh.name = 'Seabed-Seagrass-Static-' + batch.materialIndex;
+                mesh.frustumCulled = false;
+                for (let i = 0; i < batch.matrices.length; i++) mesh.setMatrixAt(i, batch.matrices[i]);
+                mesh.instanceMatrix.needsUpdate = true;
+                mesh.userData.seaweedStaticInstanced = true;
+                mesh.userData.instanceCount = batch.matrices.length;
+                scene.add(mesh);
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
@@ -994,34 +1013,6 @@
                 if (data.seaweedInstanced) {
                     const shader = object.material && object.material.userData.seaweedShader;
                     if (shader) shader.uniforms.uSeaweedTime.value = time;
-                } else if (data.motionKind === 'seaweed') {
-                    // 地面に寝そべる長い葉は「流れるような形」であり、位置も形状も時間で動かさない。
-                    // 個別Meshで残した長葉・runnerのみ、形状も位置も固定する。
-                    if (data.seaweedType === 'runner' || data.seaweedType === 'long') continue;
-                    object.children.forEach((leaf, index) => {
-                        const ribbon = leaf.userData.ribbon;
-                        if (!ribbon) return;
-                        const attribute = leaf.geometry.attributes.position;
-                        const base = ribbon.base;
-                        for (let row = 0; row <= ribbon.segments; row++) {
-                            const t = row / ribbon.segments;
-                            const wave = Math.sin(time * ribbon.frequency + ribbon.phase + t * 3.4);
-                            const secondary = Math.sin(time * (ribbon.frequency * 0.63) + ribbon.phase * 1.7 + t * 5.1);
-                            for (let col = 0; col <= 2; col++) {
-                                const vertex = row * 3 + col;
-                                const offset = vertex * 3;
-                                const baseX = base[offset];
-                                const baseY = base[offset + 1];
-                                const baseZ = base[offset + 2];
-                                const bend = Math.pow(t, 1.45) * ribbon.amplitude * (ribbon.horizontal ? 0.12 : 1.0);
-                                attribute.array[offset] = baseX + wave * bend * 0.48;
-                                attribute.array[offset + 1] = baseY;
-                                attribute.array[offset + 2] = baseZ + (wave * 0.72 + secondary * 0.28) * bend;
-                            }
-                        }
-                        attribute.needsUpdate = true;
-                        leaf.geometry.computeVertexNormals();
-                    });
                 } else if (data.motionKind === 'fish') {
                     // ハゼは砂面を離れ、少し泳いでから元の場所へ戻る。
                     const swim = Math.sin(time * 0.31 + phase);
