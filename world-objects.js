@@ -927,12 +927,24 @@
                             transformed.z += (seaweedWave * 0.72 + seaweedWave2 * 0.28) * seaweedBend;
                         `);
                     shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-                        objectNormal.x -= sin(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + position.y * 3.4) * aSeaweedAmplitude * 0.22;
-                        objectNormal.z -= cos(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + position.y * 3.4) * aSeaweedAmplitude * 0.12;
+                        // Analytic normal correction for the same GPU deformation used above.
+                        float seaweedTn = clamp(position.y, 0.0, 1.0);
+                        float seaweedPow = pow(max(seaweedTn, 0.0001), 0.45);
+                        float seaweedSin1 = sin(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + seaweedTn * 3.4);
+                        float seaweedCos1 = cos(uSeaweedTime * aSeaweedFrequency + aSeaweedPhase + seaweedTn * 3.4);
+                        float seaweedSin2 = sin(uSeaweedTime * (aSeaweedFrequency * 0.63) + aSeaweedPhase * 1.7 + seaweedTn * 5.1);
+                        float seaweedCos2 = cos(uSeaweedTime * (aSeaweedFrequency * 0.63) + aSeaweedPhase * 1.7 + seaweedTn * 5.1);
+                        float seaweedDerivative = aSeaweedAmplitude * (
+                            0.72 * (1.45 * seaweedPow * seaweedSin1 + seaweedTn * seaweedPow * 3.4 * seaweedCos1)
+                            + 0.28 * (1.45 * seaweedPow * seaweedSin2 + seaweedTn * seaweedPow * 5.1 * seaweedCos2)
+                        );
+                        objectNormal.y -= seaweedDerivative;
                     `);
                     material.userData.seaweedShader = shader;
                 };
-                material.customProgramCacheKey = () => 'drifantheck-instanced-seaweed-v1';
+                material.customProgramCacheKey = () => 'drifantheck-instanced-seaweed-v2-analytic-normal';
+                const fallbackMaterial = seaweedPalette[batch.materialIndex].clone();
+                fallbackMaterial.side = THREE.DoubleSide;
                 const mesh = new THREE.InstancedMesh(geometry, material, count);
                 mesh.name = 'Seabed-Seagrass-Instanced-' + batch.type + '-' + batch.materialIndex;
                 mesh.frustumCulled = false;
@@ -940,6 +952,7 @@
                 mesh.instanceMatrix.needsUpdate = true;
                 mesh.userData.seaweedInstanced = true;
                 mesh.userData.seaweedType = 'turf-mixed';
+                mesh.userData.seaweedFallbackMaterial = fallbackMaterial;
                 mesh.userData.instanceCount = count;
                 scene.add(mesh);
                 seabedAnimatedObjects.push(mesh);
@@ -960,6 +973,32 @@
                 mesh.userData.seaweedStaticInstanced = true;
                 mesh.userData.instanceCount = batch.matrices.length;
                 scene.add(mesh);
+            }
+
+            // If the custom seaweed vertex shader fails to compile, keep the InstancedMesh visible
+            // with its standard material. Sway is sacrificed, but the seagrass never disappears.
+            if (renderer && renderer.debug && !renderer.debug.seaweedFallbackHookInstalled) {
+                const previousShaderErrorHandler = renderer.debug.onShaderError;
+                renderer.debug.onShaderError = (gl, program, vertexShader, fragmentShader) => {
+                    if (typeof previousShaderErrorHandler === 'function') {
+                        try { previousShaderErrorHandler(gl, program, vertexShader, fragmentShader); } catch (error) {
+                            console.warn('DrifanTheck: previous shader error handler failed.', error);
+                        }
+                    }
+                    const vertexSource = vertexShader ? (gl.getShaderSource(vertexShader) || '') : '';
+                    const fragmentSource = fragmentShader ? (gl.getShaderSource(fragmentShader) || '') : '';
+                    if (!vertexSource.includes('aSeaweedPhase') && !fragmentSource.includes('aSeaweedPhase')) return;
+                    let replaced = 0;
+                    scene.traverse((object) => {
+                        if (!object.userData || !object.userData.seaweedInstanced || object.userData.seaweedShaderFallbackApplied) return;
+                        if (!object.userData.seaweedFallbackMaterial) return;
+                        object.material = object.userData.seaweedFallbackMaterial;
+                        object.userData.seaweedShaderFallbackApplied = true;
+                        replaced++;
+                    });
+                    if (replaced) console.warn('DrifanTheck: seaweed shader fallback enabled; sway disabled, foliage retained.', { replaced });
+                };
+                renderer.debug.seaweedFallbackHookInstalled = true;
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
