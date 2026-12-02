@@ -166,9 +166,10 @@
             // 遠景にも少数を残し、砂地全域が空っぽに見えないようにする。
             const reservedCreaturePositions = [];
             // 固定された距離帯を廃止し、近景から遠景まで連続的に密度が下がる分布にする。
-            const seabedScatterCenters = Array.from({ length: 10 }, () => {
+            const seabedScatterCenters = Array.from({ length: 12 }, () => {
                 const angle = Math.random() * Math.PI * 2;
-                const radius = 22 + Math.pow(Math.random(), 0.82) * 118;
+                // 群落中心を視認範囲の中〜外縁に集め、遠景にも少数だけ自然に残す。
+                const radius = 18 + Math.pow(Math.random(), 1.45) * 88;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
             const randomNonLivingFloorPoint = (clearance = 2.6) => {
@@ -182,7 +183,9 @@
                         x = center.x + Math.cos(localAngle) * localRadius;
                         z = center.z + Math.sin(localAngle) * localRadius;
                     } else {
-                        const radius = 12 + 258 * Math.pow(Math.random(), 0.72);
+                        // 分布の形は連続のまま、半径を圧縮して従来の見た目の密度を回復。
+                        // べき乗で近景を豊かにしつつ、遠景への尾を残して境界を作らない。
+                        const radius = 12 + 218 * Math.pow(Math.random(), 2.15);
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     }
@@ -552,7 +555,7 @@
             // 生き物も距離帯の境界を作らず、近くから遠くへ連続して分布させる。
             const creatureHabitatCenters = Array.from({ length: 5 }, () => {
                 const angle = Math.random() * Math.PI * 2;
-                const radius = 20 + Math.pow(Math.random(), 0.85) * 92;
+                const radius = 18 + Math.pow(Math.random(), 1.35) * 76;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
             function randomCreatureFloorPoint(name) {
@@ -566,7 +569,7 @@
                         x = center.x + Math.cos(localAngle) * radius;
                         z = center.z + Math.sin(localAngle) * radius;
                     } else {
-                        const radius = 14 + 155 * Math.pow(Math.random(), 0.76);
+                        const radius = 14 + 132 * Math.pow(Math.random(), 1.75);
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     }
