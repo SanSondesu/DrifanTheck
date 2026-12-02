@@ -165,54 +165,27 @@
             // 海底オブジェクト全体（石・貝・海藻・流木）は、岩の周辺〜視認しやすい範囲を主にする。
             // 遠景にも少数を残し、砂地全域が空っぽに見えないようにする。
             const reservedCreaturePositions = [];
-            const seabedScatterCenters = [0, 1, 2, 3].map((i) => {
-                const angle = i * Math.PI * 0.5 + 0.28;
-                const radius = 25 + (i % 2) * 12;
-                return {
-                    x: Math.cos(angle) * radius,
-                    z: Math.sin(angle) * radius * 0.72
-                };
+            // 固定された距離帯を廃止し、近景から遠景まで連続的に密度が下がる分布にする。
+            const seabedScatterCenters = Array.from({ length: 10 }, () => {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 22 + Math.pow(Math.random(), 0.82) * 118;
+                return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
-            let nonLivingPlacementIndex = 0;
-            const nonLivingDistanceBands = [
-                ...Array(65).fill('near'),
-                ...Array(25).fill('mid'),
-                ...Array(10).fill('far')
-            ];
-            for (let i = nonLivingDistanceBands.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [nonLivingDistanceBands[i], nonLivingDistanceBands[j]] =
-                    [nonLivingDistanceBands[j], nonLivingDistanceBands[i]];
-            }
             const randomNonLivingFloorPoint = (clearance = 2.6) => {
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 48; attempt++) {
-                    const band = nonLivingDistanceBands[nonLivingPlacementIndex++ % nonLivingDistanceBands.length];
-                    if (band === 'far') {
-                        const angle = Math.random() * Math.PI * 2;
-                        // 中景の外側から遠景へ密度が自然に薄まるよう、遠景開始位置を重ねる。
-                        const radius = 92 + Math.random() * 178;
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
-                    } else if (band === 'mid') {
-                        const angle = Math.random() * Math.PI * 2;
-                        // 近景の密度を保ちつつ、中景を広げて近景・遠景の配置帯を滑らかに重ねる。
-                        const radius = 42 + Math.random() * 63;
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
-                    } else if (Math.random() < 0.24) {
+                for (let attempt = 0; attempt < 64; attempt++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    if (Math.random() < 0.28) {
                         const center = seabedScatterCenters[Math.floor(Math.random() * seabedScatterCenters.length)];
-                        const angle = Math.random() * Math.PI * 2;
-                        const radius = Math.sqrt(Math.random()) * 18;
-                        x = center.x + Math.cos(angle) * radius;
-                        z = center.z + Math.sin(angle) * radius;
+                        const localAngle = Math.random() * Math.PI * 2;
+                        const localRadius = 5 + Math.pow(Math.random(), 0.72) * (10 + Math.random() * 10);
+                        x = center.x + Math.cos(localAngle) * localRadius;
+                        z = center.z + Math.sin(localAngle) * localRadius;
                     } else {
-                        const angle = Math.random() * Math.PI * 2;
-                        const radius = 13 + Math.sqrt(Math.random()) * 52;
+                        const radius = 12 + 258 * Math.pow(Math.random(), 0.72);
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     }
-                    // 中央の大岩の接地範囲と生き物の周囲は避ける。岩の周囲だけに集中させない。
                     if (Math.hypot(x, z) < 9.5) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
@@ -576,52 +549,24 @@
                 return g;
             }
 
-            // 生き物は岩の周辺〜通常視認範囲を中心に配置し、遠景には少数だけ置く。
-            // 近景は少し密度を高めるが、個体同士の距離を確保して自然な余白を残す。
-            let creaturePlacementIndex = 0;
-            // 16個体のうち、近景10・中景4・遠景2を基本配分にする。
-            // 種類ごとに遠近が固定されないよう、配置帯の順番だけを毎回シャッフルする。
-            const creatureDistanceBands = [
-                ...Array(10).fill('near'),
-                ...Array(4).fill('mid'),
-                ...Array(2).fill('far')
-            ];
-            for (let i = creatureDistanceBands.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [creatureDistanceBands[i], creatureDistanceBands[j]] =
-                    [creatureDistanceBands[j], creatureDistanceBands[i]];
-            }
-            const creatureHabitatCenters = [0, 1, 2].map((i) => {
-                const angle = i * Math.PI * 2 / 3 + 0.35;
-                const radius = 27 + i * 7;
+            // 生き物も距離帯の境界を作らず、近くから遠くへ連続して分布させる。
+            const creatureHabitatCenters = Array.from({ length: 5 }, () => {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 20 + Math.pow(Math.random(), 0.85) * 92;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
             function randomCreatureFloorPoint(name) {
-                const band = creatureDistanceBands[creaturePlacementIndex++] || 'near';
-                const isDistant = band === 'far';
-                const isMidRange = band === 'mid';
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 48; attempt++) {
-                    if (isDistant) {
-                        const angle = Math.random() * Math.PI * 2;
-                        const radius = 92 + Math.random() * 178;
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
-                    } else if (isMidRange) {
-                        const angle = Math.random() * Math.PI * 2;
-                        // 近景の個体数を戻し、中景は近景と重なる距離帯へ配置して密度差を緩和。
-                        const radius = 42 + Math.random() * 53;
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
-                    } else if (Math.random() < 0.34) {
+                for (let attempt = 0; attempt < 64; attempt++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    if (Math.random() < 0.3) {
                         const center = creatureHabitatCenters[Math.floor(Math.random() * creatureHabitatCenters.length)];
-                        const angle = Math.random() * Math.PI * 2;
-                        const radius = Math.sqrt(Math.random()) * 17;
-                        x = center.x + Math.cos(angle) * radius;
-                        z = center.z + Math.sin(angle) * radius;
+                        const localAngle = Math.random() * Math.PI * 2;
+                        const radius = 4 + Math.pow(Math.random(), 0.75) * 13;
+                        x = center.x + Math.cos(localAngle) * radius;
+                        z = center.z + Math.sin(localAngle) * radius;
                     } else {
-                        const angle = Math.random() * Math.PI * 2;
-                        const radius = 13 + Math.sqrt(Math.random()) * 52;
+                        const radius = 14 + 155 * Math.pow(Math.random(), 0.76);
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     }
@@ -683,7 +628,7 @@
                     }
                 }
                 const dummy = new THREE.Object3D();
-                for (let i = 0; i < 1000; i++) {
+                for (let i = 0; i < 1200; i++) {
                     const roll = Math.random();
                     const geometryIndex = roll < 0.30 ? 0 : roll < 0.56 ? 1 : roll < 0.76 ? 2 : roll < 0.88 ? 3 : 4;
                     const materialIndex = Math.floor(Math.random() * pebbleMaterials.length);
@@ -716,7 +661,7 @@
             }
 
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
-            for (let i = 0; i < 180; i++) {
+            for (let i = 0; i < 210; i++) {
                 const shell = new THREE.Group();
                 const p = randomNonLivingFloorPoint();
                 const size = 0.17 + Math.random() * 0.19;
@@ -818,7 +763,7 @@
             }
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
-            for (let patch = 0; patch < 120; patch++) {
+            for (let patch = 0; patch < 145; patch++) {
                 const p = randomNonLivingFloorPoint(2.8);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
@@ -1005,7 +950,7 @@
             }
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
-            for (let i = 0; i < 22; i++) {
+            for (let i = 0; i < 26; i++) {
                 const p = randomNonLivingFloorPoint(2.2);
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
