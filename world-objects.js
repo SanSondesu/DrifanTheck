@@ -809,7 +809,7 @@
                     phase, amplitude, horizontal,
                     frequency: 0.42 + Math.random() * 0.34,
                     drift: 0.35 + Math.random() * 0.5,
-                    materialIndex
+                    materialIndex: materialIndex % seaweedPalette.length
                 };
                 return leaf;
             }
