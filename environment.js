@@ -1372,7 +1372,21 @@
                 window.DrifanPerformance = (() => {
                     let sampleStart = performance.now();
                     let sampleFrames = 0;
+                    let debugPanel = null;
                     let snapshot = { fps: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0 };
+                    if (new URLSearchParams(window.location.search).get('debug') === '1') {
+                        debugPanel = document.createElement('div');
+                        debugPanel.id = 'drifan-performance-overlay';
+                        Object.assign(debugPanel.style, {
+                            position: 'fixed', top: '8px', left: '8px', zIndex: '100000',
+                            padding: '8px 10px', borderRadius: '7px',
+                            background: 'rgba(0,0,0,0.78)', color: '#fff',
+                            font: '11px/1.45 monospace', whiteSpace: 'pre',
+                            pointerEvents: 'none', textShadow: '0 1px 2px #000'
+                        });
+                        debugPanel.textContent = 'DrifanTheck performance monitor\\nMeasuring…';
+                        document.body.appendChild(debugPanel);
+                    }
                     return {
                         update: (stamp, activeRenderer, activeScene) => {
                             sampleFrames++;
@@ -1398,6 +1412,27 @@
                                 snapshot.seaweed = { animatedBatches, animatedInstances, staticBatches, staticInstances };
                                 snapshot.webgl2 = !!activeRenderer.capabilities.isWebGL2;
                                 snapshot.maxTextureSize = activeRenderer.capabilities.maxTextureSize;
+                                if (debugPanel) {
+                                    const fallbackCount = (() => {
+                                        let count = 0;
+                                        activeScene.traverse((object) => {
+                                            if (object.userData && object.userData.seaweedShaderFallbackApplied) count++;
+                                        });
+                                        return count;
+                                    })();
+                                    debugPanel.textContent = [
+                                        'DrifanTheck performance',
+                                        'FPS: ' + snapshot.fps,
+                                        'Draw calls: ' + snapshot.drawCalls,
+                                        'Triangles: ' + snapshot.triangles,
+                                        'Geometries: ' + snapshot.geometries,
+                                        'Textures: ' + snapshot.textures,
+                                        'Seaweed animated: ' + animatedInstances + ' / ' + animatedBatches + ' batches',
+                                        'Seaweed static: ' + staticInstances + ' / ' + staticBatches + ' batches',
+                                        'WebGL2: ' + snapshot.webgl2,
+                                        'Shader fallback: ' + fallbackCount
+                                    ].join('\\n');
+                                }
                             }
                         },
                         getSnapshot: () => JSON.parse(JSON.stringify(snapshot))
