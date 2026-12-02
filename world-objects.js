@@ -166,30 +166,50 @@
             // 遠景にも少数を残し、砂地全域が空っぽに見えないようにする。
             const reservedCreaturePositions = [];
             // 固定された距離帯を廃止し、近景から遠景まで連続的に密度が下がる分布にする。
+            // 岩のすぐ外側に生息場所を作るため、岩周辺専用の小さな群落中心を用意。
+            // 中心を同じ半径に並べず、角度・距離をずらして円形の配置境界を防ぐ。
+            const rocksideScatterCenters = Array.from({ length: 9 }, () => {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 19 + Math.random() * 13;
+                return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
+            });
+            // 既存の広域群落も残し、岩周辺だけに密集しすぎないよう二層で配置。
             const seabedScatterCenters = Array.from({ length: 12 }, () => {
                 const angle = Math.random() * Math.PI * 2;
-                // 群落中心を視認範囲の中〜外縁に集め、遠景にも少数だけ自然に残す。
-                const radius = 18 + Math.pow(Math.random(), 1.45) * 88;
+                const radius = 28 + Math.pow(Math.random(), 1.45) * 82;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
             const randomNonLivingFloorPoint = (clearance = 2.6) => {
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 64; attempt++) {
+                for (let attempt = 0; attempt < 72; attempt++) {
                     const angle = Math.random() * Math.PI * 2;
-                    if (Math.random() < 0.28) {
+                    const roll = Math.random();
+                    if (roll < 0.24) {
+                        // 岩周辺専用：岩の接地範囲から離した外側に、群落単位で配置する。
+                        const center = rocksideScatterCenters[Math.floor(Math.random() * rocksideScatterCenters.length)];
+                        const localAngle = Math.random() * Math.PI * 2;
+                        const localRadius = 1.8 + Math.pow(Math.random(), 0.78) * 7.2;
+                        x = center.x + Math.cos(localAngle) * localRadius;
+                        z = center.z + Math.sin(localAngle) * localRadius;
+                    } else if (roll < 0.40) {
+                        // 岩の周囲を帯状に埋める候補。半径を広く揺らし、円形の境界を作らない。
+                        const radius = 15 + Math.pow(Math.random(), 0.82) * 27;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    } else if (roll < 0.64) {
                         const center = seabedScatterCenters[Math.floor(Math.random() * seabedScatterCenters.length)];
                         const localAngle = Math.random() * Math.PI * 2;
                         const localRadius = 5 + Math.pow(Math.random(), 0.72) * (10 + Math.random() * 10);
                         x = center.x + Math.cos(localAngle) * localRadius;
                         z = center.z + Math.sin(localAngle) * localRadius;
                     } else {
-                        // 分布の形は連続のまま、半径を圧縮して従来の見た目の密度を回復。
-                        // べき乗で近景を豊かにしつつ、遠景への尾を残して境界を作らない。
+                        // 近景から遠景まで連続する従来の勾配は維持する。
                         const radius = 12 + 218 * Math.pow(Math.random(), 2.15);
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     }
-                    if (Math.hypot(x, z) < 9.5) continue;
+                    // 岩本体との接触を避ける。岩周辺用候補もこの条件を必ず通す。
+                    if (Math.hypot(x, z) < 13.2) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
                         return dx * dx + dz * dz > (clearance + point.radius * 0.45) ** 2;
@@ -558,11 +578,17 @@
                 const radius = 18 + Math.pow(Math.random(), 1.35) * 76;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
-            function randomCreatureFloorPoint(name) {
+            function randomCreatureFloorPoint(name, nearRock = false) {
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 64; attempt++) {
+                for (let attempt = 0; attempt < 96; attempt++) {
                     const angle = Math.random() * Math.PI * 2;
-                    if (Math.random() < 0.3) {
+                    if (nearRock) {
+                        // カニ・ヤドカリ用の岩周辺の生息帯。岩本体から余裕を取りつつ、
+                        // 同じ円周に並ばないよう半径を広くランダム化する。
+                        const radius = 15.5 + Math.pow(Math.random(), 0.82) * 15.5;
+                        x = Math.cos(angle) * radius;
+                        z = Math.sin(angle) * radius * 0.72;
+                    } else if (Math.random() < 0.3) {
                         const center = creatureHabitatCenters[Math.floor(Math.random() * creatureHabitatCenters.length)];
                         const localAngle = Math.random() * Math.PI * 2;
                         const radius = 4 + Math.pow(Math.random(), 0.75) * 13;
@@ -573,7 +599,7 @@
                         x = Math.cos(angle) * radius;
                         z = Math.sin(angle) * radius * 0.72;
                     }
-                    if (Math.hypot(x, z) < 10.5) continue;
+                    if (Math.hypot(x, z) < 13.2) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
                         return dx * dx + dz * dz > (10.5 + point.radius * 0.45) ** 2;
@@ -582,8 +608,8 @@
                 }
                 return [x, floorY, z];
             }
-            function placeCreature(group, name) {
-                const p = randomCreatureFloorPoint(name);
+            function placeCreature(group, name, nearRock = false) {
+                const p = randomCreatureFloorPoint(name, nearRock);
                 group.position.set(p[0], floorY, p[2]);
                 reservedCreaturePositions.push({
                     x: p[0], z: p[2],
@@ -603,10 +629,10 @@
             // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
             // のぞいた直後に4種類を見つけられるよう、代表個体だけ初期視点の近くへ。
             // 追加のハゼは広い砂地の別の場所に自然に散らす。
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab');
-            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab');
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
-            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', true);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', true);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', true);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', true);
             placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab');
             placeCreature(makeGoby(), 'Seabed-Goby');
             placeCreature(makeGoby(), 'Seabed-Goby');
