@@ -209,11 +209,15 @@
             };
             const rocksidePoint = (angle, extraMin = 0.9, extraMax = 6.2) => {
                 const gap = extraMin + Math.random() * (extraMax - extraMin);
-                const radius = rockBoundaryAt(rock.position.x + Math.sin(angle), rock.position.z + Math.cos(angle)) + gap;
+                // 初期化順の変更や部分的な再生成で岩がまだ無い場合も例外にせず、
+                // 中心原点・安全な仮輪郭を使って配置を継続する。
+                const centerX = rock ? rock.position.x : 0;
+                const centerZ = rock ? rock.position.z : 0;
+                const radius = rockBoundaryAt(centerX + Math.sin(angle), centerZ + Math.cos(angle)) + gap;
                 return [
-                    rock.position.x + Math.sin(angle) * radius,
+                    centerX + Math.sin(angle) * radius,
                     floorY,
-                    rock.position.z + Math.cos(angle) * radius
+                    centerZ + Math.cos(angle) * radius
                 ];
             };
             // 固定された距離帯を廃止し、近景から遠景まで連続的に密度が下がる分布にする。
