@@ -391,8 +391,10 @@ let scene, camera, renderer, water, sky;
             directionalLight = new THREE.DirectionalLight(SUNSET_COLOR.getHex(), 1); 
             scene.add(directionalLight);
 
-            createSeabed();
+            // 岩の実形状を基準に海底オブジェクトの配置範囲を計算するため、
+            // 海底生成より先に岩を生成してワールド座標・メッシュ頂点を利用可能にする。
             createRock();
+            createSeabed();
             createFloaters(DrifanConfig.population.bottles, DrifanConfig.population.driftwood, DrifanConfig.population.lanterns, DrifanConfig.population.watches, DrifanConfig.population.records, DrifanConfig.population.glassFloats, DrifanConfig.population.boats);
 
             controls = new THREE.OrbitControls(camera, renderer.domElement);
