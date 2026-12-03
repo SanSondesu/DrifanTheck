@@ -165,6 +165,57 @@
             // 海底オブジェクト全体（石・貝・海藻・流木）は、岩の周辺〜視認しやすい範囲を主にする。
             // 遠景にも少数を残し、砂地全域が空っぽに見えないようにする。
             const reservedCreaturePositions = [];
+            // 岩の周辺に生息場所を作るため、岩のすぐ外側に配置する方向別の輪郭を一度だけ計測。
+            // 岩の実メッシュをワールド座標へ変換し、砂面近くの頂点から方位別の最大半径を作る。
+            const rockFootprintBins = 144;
+            const rockFootprint = new Array(rockFootprintBins).fill(0);
+            if (rock && rock.geometry && rock.geometry.attributes && rock.geometry.attributes.position) {
+                rock.updateMatrixWorld(true);
+                const rockPosition = rock.geometry.attributes.position;
+                const vertex = new THREE.Vector3();
+                for (let i = 0; i < rockPosition.count; i++) {
+                    vertex.fromBufferAttribute(rockPosition, i);
+                    rock.localToWorld(vertex);
+                    if (vertex.y > floorY + 1.35) continue;
+                    const angle = Math.atan2(vertex.x - rock.position.x, vertex.z - rock.position.z);
+                    const bin = (Math.round(((angle + Math.PI) / (Math.PI * 2)) * rockFootprintBins) + rockFootprintBins) % rockFootprintBins;
+                    const radius = Math.hypot(vertex.x - rock.position.x, vertex.z - rock.position.z);
+                    if (radius > rockFootprint[bin]) rockFootprint[bin] = radius;
+                }
+            }
+            // 頂点のない方位は隣接値から補間し、ギザギザした配置境界を作らない。
+            const measuredFootprint = rockFootprint.slice();
+            for (let i = 0; i < rockFootprintBins; i++) {
+                if (measuredFootprint[i] > 0.01) continue;
+                let left = 1, right = 1;
+                while (left < 12 && measuredFootprint[(i - left + rockFootprintBins) % rockFootprintBins] <= 0.01) left++;
+                while (right < 12 && measuredFootprint[(i + right) % rockFootprintBins] <= 0.01) right++;
+                const a = measuredFootprint[(i - left + rockFootprintBins) % rockFootprintBins] || 4.2;
+                const b = measuredFootprint[(i + right) % rockFootprintBins] || 4.2;
+                rockFootprint[i] = (a + b) * 0.5;
+            }
+            for (let i = 0; i < rockFootprintBins; i++) {
+                const prev = rockFootprint[(i - 1 + rockFootprintBins) % rockFootprintBins];
+                const next = rockFootprint[(i + 1) % rockFootprintBins];
+                rockFootprint[i] = Math.max(0, rockFootprint[i] * 0.5 + (prev + next) * 0.25);
+            }
+            const rockBoundaryAt = (x, z) => {
+                if (!rock) return 4.2;
+                const angle = Math.atan2(x - rock.position.x, z - rock.position.z);
+                const t = ((angle + Math.PI) / (Math.PI * 2)) * rockFootprintBins;
+                const i0 = Math.floor(t) % rockFootprintBins;
+                const mix = t - Math.floor(t);
+                return rockFootprint[i0] * (1 - mix) + rockFootprint[(i0 + 1) % rockFootprintBins] * mix;
+            };
+            const rocksidePoint = (angle, extraMin = 0.9, extraMax = 6.2) => {
+                const gap = extraMin + Math.random() * (extraMax - extraMin);
+                const radius = rockBoundaryAt(rock.position.x + Math.sin(angle), rock.position.z + Math.cos(angle)) + gap;
+                return [
+                    rock.position.x + Math.sin(angle) * radius,
+                    floorY,
+                    rock.position.z + Math.cos(angle) * radius * 0.72
+                ];
+            };
             // 固定された距離帯を廃止し、近景から遠景まで連続的に密度が下がる分布にする。
             // 岩のすぐ外側に生息場所を作るため、岩周辺専用の小さな群落中心を用意。
             // 中心を同じ半径に並べず、角度・距離をずらして円形の配置境界を防ぐ。
@@ -193,9 +244,9 @@
                             angle = ((slot - frontSlots) * 2.3999632297) % (Math.PI * 2);
                         }
                         angle += (Math.random() - 0.5) * 0.16;
-                        const radius = 14.4 + Math.pow(Math.random(), 0.82) * 8.8;
-                        x = Math.sin(angle) * radius;
-                        z = Math.cos(angle) * radius * 0.72;
+                        const point = rocksidePoint(angle, 0.85, 6.8);
+                        x = point[0];
+                        z = point[2];
                     } else {
                         const angle = Math.random() * Math.PI * 2;
                         const roll = Math.random();
@@ -221,8 +272,10 @@
                             z = Math.sin(angle) * radius * 0.72;
                         }
                     }
-                    // 岩の実形状を考慮した安全余白。旧13.2の円形空白を少し縮める。
-                    if (Math.hypot(x, z) < 12.2) continue;
+                    // 岩の実メッシュから計測した方位別の輪郭＋最小安全余白だけを避ける。
+                    const rockDx = x - (rock ? rock.position.x : 0);
+                    const rockDz = z - (rock ? rock.position.z : 0);
+                    if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + 0.82) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
                         return dx * dx + dz * dz > (clearance + point.radius * 0.45) ** 2;
@@ -598,11 +651,12 @@
                     if (nearRock) {
                         // 初期カメラ側にカニ・ヤドカリの居場所を確実に作る。
                         // 4個体は異なる角度へ置き、岩の裏側だけに偏ることを防ぐ。
-                        const slots = [-0.92, -0.31, 0.31, 0.92];
-                        const angle = slots[nearRockCreatureIndex % slots.length] + (Math.random() - 0.5) * 0.10;
-                        const radius = 14.6 + Math.random() * 2.1;
-                        x = Math.sin(angle) * radius;
-                        z = Math.cos(angle) * radius * 0.72;
+                        // 4個体を岩の手前側の異なる方位へ。輪郭から近い距離を個体ごとに少し変える。
+                        const slots = [-1.12, -0.38, 0.38, 1.12];
+                        const angle = slots[nearRockCreatureIndex % slots.length] + (Math.random() - 0.5) * 0.16;
+                        const point = rocksidePoint(angle, 1.05, 3.65);
+                        x = point[0];
+                        z = point[2];
                     } else {
                         const angle = Math.random() * Math.PI * 2;
                         if (Math.random() < 0.3) {
@@ -617,8 +671,10 @@
                             z = Math.sin(angle) * radius * 0.72;
                         }
                     }
-                    if (Math.hypot(x, z) < 12.2) continue;
-                    const separation = nearRock ? 6.0 : 10.5;
+                    const rockDx = x - (rock ? rock.position.x : 0);
+                    const rockDz = z - (rock ? rock.position.z : 0);
+                    if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + 0.9) continue;
+                    const separation = nearRock ? 2.6 : 10.5;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
                         return dx * dx + dz * dz > (separation + point.radius * 0.45) ** 2;
