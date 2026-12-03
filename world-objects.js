@@ -213,7 +213,7 @@
                 return [
                     rock.position.x + Math.sin(angle) * radius,
                     floorY,
-                    rock.position.z + Math.cos(angle) * radius * 0.72
+                    rock.position.z + Math.cos(angle) * radius
                 ];
             };
             // 固定された距離帯を廃止し、近景から遠景まで連続的に密度が下がる分布にする。
