@@ -179,37 +179,50 @@
                 const radius = 28 + Math.pow(Math.random(), 1.45) * 82;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
-            const randomNonLivingFloorPoint = (clearance = 2.6) => {
+            const randomNonLivingFloorPoint = (clearance = 2.6, habitat = 'general', slot = 0) => {
                 let x = 0, z = 0, valid = false;
                 for (let attempt = 0; attempt < 72; attempt++) {
-                    const angle = Math.random() * Math.PI * 2;
-                    const roll = Math.random();
-                    if (roll < 0.24) {
-                        // 岩周辺専用：岩の接地範囲から離した外側に、群落単位で配置する。
-                        const center = rocksideScatterCenters[Math.floor(Math.random() * rocksideScatterCenters.length)];
-                        const localAngle = Math.random() * Math.PI * 2;
-                        const localRadius = 1.8 + Math.pow(Math.random(), 0.78) * 7.2;
-                        x = center.x + Math.cos(localAngle) * localRadius;
-                        z = center.z + Math.sin(localAngle) * localRadius;
-                    } else if (roll < 0.40) {
-                        // 岩の周囲を帯状に埋める候補。半径を広く揺らし、円形の境界を作らない。
-                        const radius = 15 + Math.pow(Math.random(), 0.82) * 27;
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
-                    } else if (roll < 0.64) {
-                        const center = seabedScatterCenters[Math.floor(Math.random() * seabedScatterCenters.length)];
-                        const localAngle = Math.random() * Math.PI * 2;
-                        const localRadius = 5 + Math.pow(Math.random(), 0.72) * (10 + Math.random() * 10);
-                        x = center.x + Math.cos(localAngle) * localRadius;
-                        z = center.z + Math.sin(localAngle) * localRadius;
+                    if (habitat === 'rockside') {
+                        // 岩周辺枠は確率抽選にせず、角度をずらした専用スロットへ必ず配置する。
+                        // 最初の約2/3を初期カメラ側（+Z）に確保し、残りを側面・背面へ散らす。
+                        const frontSlots = 24;
+                        let angle;
+                        if (slot < frontSlots) {
+                            angle = -1.28 + (slot / Math.max(1, frontSlots - 1)) * 2.56;
+                        } else {
+                            angle = ((slot - frontSlots) * 2.3999632297) % (Math.PI * 2);
+                        }
+                        angle += (Math.random() - 0.5) * 0.16;
+                        const radius = 14.4 + Math.pow(Math.random(), 0.82) * 8.8;
+                        x = Math.sin(angle) * radius;
+                        z = Math.cos(angle) * radius * 0.72;
                     } else {
-                        // 近景から遠景まで連続する従来の勾配は維持する。
-                        const radius = 12 + 218 * Math.pow(Math.random(), 2.15);
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
+                        const angle = Math.random() * Math.PI * 2;
+                        const roll = Math.random();
+                        if (roll < 0.24) {
+                            const center = rocksideScatterCenters[Math.floor(Math.random() * rocksideScatterCenters.length)];
+                            const localAngle = Math.random() * Math.PI * 2;
+                            const localRadius = 1.8 + Math.pow(Math.random(), 0.78) * 7.2;
+                            x = center.x + Math.cos(localAngle) * localRadius;
+                            z = center.z + Math.sin(localAngle) * localRadius;
+                        } else if (roll < 0.40) {
+                            const radius = 15 + Math.pow(Math.random(), 0.82) * 27;
+                            x = Math.cos(angle) * radius;
+                            z = Math.sin(angle) * radius * 0.72;
+                        } else if (roll < 0.64) {
+                            const center = seabedScatterCenters[Math.floor(Math.random() * seabedScatterCenters.length)];
+                            const localAngle = Math.random() * Math.PI * 2;
+                            const localRadius = 5 + Math.pow(Math.random(), 0.72) * (10 + Math.random() * 10);
+                            x = center.x + Math.cos(localAngle) * localRadius;
+                            z = center.z + Math.sin(localAngle) * localRadius;
+                        } else {
+                            const radius = 12 + 218 * Math.pow(Math.random(), 2.15);
+                            x = Math.cos(angle) * radius;
+                            z = Math.sin(angle) * radius * 0.72;
+                        }
                     }
-                    // 岩本体との接触を避ける。岩周辺用候補もこの条件を必ず通す。
-                    if (Math.hypot(x, z) < 13.2) continue;
+                    // 岩の実形状を考慮した安全余白。旧13.2の円形空白を少し縮める。
+                    if (Math.hypot(x, z) < 12.2) continue;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
                         return dx * dx + dz * dz > (clearance + point.radius * 0.45) ** 2;
@@ -578,34 +591,41 @@
                 const radius = 18 + Math.pow(Math.random(), 1.35) * 76;
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
+            let nearRockCreatureIndex = 0;
             function randomCreatureFloorPoint(name, nearRock = false) {
                 let x = 0, z = 0, valid = false;
                 for (let attempt = 0; attempt < 96; attempt++) {
-                    const angle = Math.random() * Math.PI * 2;
                     if (nearRock) {
-                        // カニ・ヤドカリ用の岩周辺の生息帯。岩本体から余裕を取りつつ、
-                        // 同じ円周に並ばないよう半径を広くランダム化する。
-                        const radius = 15.5 + Math.pow(Math.random(), 0.82) * 15.5;
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
-                    } else if (Math.random() < 0.3) {
-                        const center = creatureHabitatCenters[Math.floor(Math.random() * creatureHabitatCenters.length)];
-                        const localAngle = Math.random() * Math.PI * 2;
-                        const radius = 4 + Math.pow(Math.random(), 0.75) * 13;
-                        x = center.x + Math.cos(localAngle) * radius;
-                        z = center.z + Math.sin(localAngle) * radius;
+                        // 初期カメラ側にカニ・ヤドカリの居場所を確実に作る。
+                        // 4個体は異なる角度へ置き、岩の裏側だけに偏ることを防ぐ。
+                        const slots = [-0.92, -0.31, 0.31, 0.92];
+                        const angle = slots[nearRockCreatureIndex % slots.length] + (Math.random() - 0.5) * 0.10;
+                        const radius = 14.6 + Math.random() * 2.1;
+                        x = Math.sin(angle) * radius;
+                        z = Math.cos(angle) * radius * 0.72;
                     } else {
-                        const radius = 14 + 132 * Math.pow(Math.random(), 1.75);
-                        x = Math.cos(angle) * radius;
-                        z = Math.sin(angle) * radius * 0.72;
+                        const angle = Math.random() * Math.PI * 2;
+                        if (Math.random() < 0.3) {
+                            const center = creatureHabitatCenters[Math.floor(Math.random() * creatureHabitatCenters.length)];
+                            const localAngle = Math.random() * Math.PI * 2;
+                            const radius = 4 + Math.pow(Math.random(), 0.75) * 13;
+                            x = center.x + Math.cos(localAngle) * radius;
+                            z = center.z + Math.sin(localAngle) * radius;
+                        } else {
+                            const radius = 14 + 132 * Math.pow(Math.random(), 1.75);
+                            x = Math.cos(angle) * radius;
+                            z = Math.sin(angle) * radius * 0.72;
+                        }
                     }
-                    if (Math.hypot(x, z) < 13.2) continue;
+                    if (Math.hypot(x, z) < 12.2) continue;
+                    const separation = nearRock ? 6.0 : 10.5;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
-                        return dx * dx + dz * dz > (10.5 + point.radius * 0.45) ** 2;
+                        return dx * dx + dz * dz > (separation + point.radius * 0.45) ** 2;
                     });
                     if (valid) break;
                 }
+                if (nearRock) nearRockCreatureIndex++;
                 return [x, floorY, z];
             }
             function placeCreature(group, name, nearRock = false) {
@@ -664,7 +684,7 @@
                     const size = i % 13 === 0 ? 0.48 + Math.random() * 0.52
                         : i % 4 === 0 ? 0.28 + Math.random() * 0.34
                         : 0.14 + Math.random() * 0.26;
-                    const p = randomNonLivingFloorPoint(1.6);
+                    const p = i < 150 ? randomNonLivingFloorPoint(1.6, 'rockside', i) : randomNonLivingFloorPoint(1.6);
                     const sx = 0.72 + Math.random() * 0.82;
                     const sz = 0.68 + Math.random() * 0.86;
                     const sy = 0.52 + Math.random() * 0.72;
@@ -692,7 +712,7 @@
             // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
             for (let i = 0; i < 210; i++) {
                 const shell = new THREE.Group();
-                const p = randomNonLivingFloorPoint();
+                const p = i < 36 ? randomNonLivingFloorPoint(2.6, 'rockside', i) : randomNonLivingFloorPoint();
                 const size = 0.17 + Math.random() * 0.19;
                 const shellTone = shellMat[i % shellMat.length];
                 if (i % 2 === 0) {
@@ -793,7 +813,7 @@
 
             // 芝状群落は短い葉を密に、横流れ型は砂面を這う長い帯を少数だけ配置。
             for (let patch = 0; patch < 145; patch++) {
-                const p = randomNonLivingFloorPoint(2.8);
+                const p = patch < 38 ? randomNonLivingFloorPoint(2.8, 'rockside', patch) : randomNonLivingFloorPoint(2.8);
                 const clump = new THREE.Group();
                 const typeRoll = patch % 7;
                 let type;
@@ -980,7 +1000,7 @@
 
             // 海底に長く留まった木片。漂流物の木材より暗く、砂に半分沈む。
             for (let i = 0; i < 26; i++) {
-                const p = randomNonLivingFloorPoint(2.2);
+                const p = i < 4 ? randomNonLivingFloorPoint(2.2, 'rockside', i) : randomNonLivingFloorPoint(2.2);
                 const length = 1.0 + Math.random() * 1.25;
                 const wood = new THREE.Group();
                 const log = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.13, length, 8, 4), creatureMats.wood);
