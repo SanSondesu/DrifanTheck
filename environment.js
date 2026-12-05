@@ -32,7 +32,7 @@ function createUnderwaterLightRays() {
             varying vec3 vLocalPosition;
             varying vec2 vUv;
             void main() {
-                float along = clamp(vUv.y, 0.0, 1.0);
+                float along = clamp((vLocalPosition.y + 5.0) / 10.0, 0.0, 1.0);
                 float localRadius = mix(2.35, 0.055, along);
                 float radial = length(vLocalPosition.xz) / max(localRadius, 0.045);
                 float softEdge = 1.0 - smoothstep(0.12, 1.0, radial);
