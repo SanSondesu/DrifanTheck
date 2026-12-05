@@ -345,14 +345,15 @@
             function makeCrabClaw(group, side, size) {
                 // 手のひらは角の取れた多角形、指は上下に分かれた細い鎌形。
                 const palmShape = new THREE.Shape();
-                palmShape.moveTo(-0.13, -0.12);
-                palmShape.quadraticCurveTo(-0.20, 0.02, -0.10, 0.18);
-                palmShape.quadraticCurveTo(0.03, 0.25, 0.17, 0.12);
-                palmShape.lineTo(0.19, -0.08);
-                palmShape.quadraticCurveTo(0.04, -0.22, -0.13, -0.12);
+                // ハサミの掌は横に広がる薄い甲殻にし、厚い円盤状に見えないようにする。
+                palmShape.moveTo(-0.105, -0.095);
+                palmShape.quadraticCurveTo(-0.15, 0.015, -0.075, 0.135);
+                palmShape.quadraticCurveTo(0.025, 0.185, 0.135, 0.09);
+                palmShape.lineTo(0.145, -0.065);
+                palmShape.quadraticCurveTo(0.025, -0.17, -0.105, -0.095);
                 const palmGeo = new THREE.ExtrudeGeometry(palmShape, {
-                    depth: 0.10, bevelEnabled: true, bevelSegments: 2,
-                    bevelSize: 0.035, bevelThickness: 0.025, steps: 1
+                    depth: 0.052, bevelEnabled: true, bevelSegments: 2,
+                    bevelSize: 0.014, bevelThickness: 0.012, steps: 1
                 });
                 palmGeo.rotateX(-Math.PI / 2);
                 const palm = new THREE.Mesh(palmGeo, creatureMats.crab);
@@ -365,8 +366,8 @@
                 upper.scale.setScalar(size);
                 group.add(upper);
                 const mirror = side < 0 ? -1 : 1;
-                makeLimbSegment(upper, [0.08 * mirror, 0.10, -0.03], [0.27 * mirror, 0.13, -0.20], 0.055, 0.009, fingerMat);
-                makeLimbSegment(upper, [0.08 * mirror, -0.09, -0.03], [0.27 * mirror, -0.11, -0.20], 0.050, 0.008, fingerMat);
+                makeLimbSegment(upper, [0.065 * mirror, 0.075, -0.025], [0.245 * mirror, 0.105, -0.19], 0.032, 0.0055, fingerMat);
+                makeLimbSegment(upper, [0.065 * mirror, -0.068, -0.025], [0.245 * mirror, -0.085, -0.19], 0.029, 0.005, fingerMat);
                 return palm;
             }
 
@@ -443,8 +444,8 @@
                         const leg = new THREE.Group();
                         leg.position.set(side * 0.22, 0.17, -0.20 + i * 0.20);
                         const sign = side;
-                        makeLimbSegment(leg, [0, 0, 0], [sign * 0.20, -0.045, 0.08], 0.065, 0.045, creatureMats.leg);
-                        makeLimbSegment(leg, [sign * 0.20, -0.045, 0.08], [sign * 0.35, -0.12, 0.16], 0.045, 0.018, creatureMats.leg);
+                        makeLimbSegment(leg, [0, 0, 0], [sign * 0.20, -0.045, 0.08], 0.043, 0.030, creatureMats.leg);
+                        makeLimbSegment(leg, [sign * 0.20, -0.045, 0.08], [sign * 0.35, -0.12, 0.16], 0.030, 0.012, creatureMats.leg);
                         g.add(leg);
                         legs.push(leg);
                     }
@@ -483,9 +484,9 @@
                         leg.position.set(side * 0.57, 0.17, z);
                         const spread = 0.23 + (i * 0.025);
                         // 付け根・太い腿節・細い先端の3段階を見せ、脚の節を読み取りやすくする。
-                        makeLimbSegment(leg, [0, 0, 0], [side * spread * 0.52, -0.015, 0.015], 0.082, 0.068, creatureMats.crabDark);
-                        makeLimbSegment(leg, [side * spread * 0.52, -0.015, 0.015], [side * spread, -0.055, 0.055], 0.068, 0.043, creatureMats.leg);
-                        makeLimbSegment(leg, [side * spread, -0.055, 0.055], [side * (spread + 0.25), -0.145, 0.13], 0.043, 0.010, creatureMats.leg);
+                        makeLimbSegment(leg, [0, 0, 0], [side * spread * 0.52, -0.015, 0.015], 0.052, 0.043, creatureMats.crabDark);
+                        makeLimbSegment(leg, [side * spread * 0.52, -0.015, 0.015], [side * spread, -0.055, 0.055], 0.043, 0.027, creatureMats.leg);
+                        makeLimbSegment(leg, [side * spread, -0.055, 0.055], [side * (spread + 0.25), -0.145, 0.13], 0.027, 0.006, creatureMats.leg);
                         // 関節球を外して、節のつながりを滑らかに見せる。
                         g.add(leg);
                         legs.push(leg);
@@ -495,8 +496,8 @@
                 for (const side of [-1, 1]) {
                     const arm = new THREE.Group();
                     arm.position.set(side * 0.43, 0.20, -0.28);
-                    makeLimbSegment(arm, [0, 0, 0], [side * 0.20, 0.02, -0.17], 0.085, 0.065, creatureMats.crabDark);
-                    makeLimbSegment(arm, [side * 0.20, 0.02, -0.17], [side * 0.30, -0.015, -0.28], 0.065, 0.052, creatureMats.leg);
+                    makeLimbSegment(arm, [0, 0, 0], [side * 0.20, 0.02, -0.17], 0.052, 0.040, creatureMats.crabDark);
+                    makeLimbSegment(arm, [side * 0.20, 0.02, -0.17], [side * 0.30, -0.015, -0.28], 0.040, 0.030, creatureMats.leg);
                     g.add(arm);
                 }
                 makeCrabClaw(g, -1, 1.18);
