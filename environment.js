@@ -7,7 +7,9 @@ const underwaterRayLightDirection = new THREE.Vector3(0.25, 0.92, -0.28);
 function createUnderwaterLightRays() {
     if (!scene || underwaterRayMaterial) return;
 
-    const geometry = new THREE.CylinderGeometry(0.055, 2.35, 10, 14, 12, true);
+    // 光芒は円錐の側面ではなく、UVで幅を制御できる両面ビーム面として描く。
+    // 旧CylinderGeometryは表面のradial値が常に外周=1となり、softEdgeで全画素が消えていた。
+    const geometry = new THREE.PlaneGeometry(5.2, 10, 1, 24);
     underwaterRayMaterial = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0 },
@@ -16,10 +18,8 @@ function createUnderwaterLightRays() {
             uReveal: { value: 0 }
         },
         vertexShader: `
-            varying vec3 vLocalPosition;
             varying vec2 vUv;
             void main() {
-                vLocalPosition = position;
                 vUv = uv;
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
@@ -29,19 +29,21 @@ function createUnderwaterLightRays() {
             uniform vec3 uColor;
             uniform float uStrength;
             uniform float uReveal;
-            varying vec3 vLocalPosition;
             varying vec2 vUv;
             void main() {
-                float along = clamp((vLocalPosition.y + 5.0) / 10.0, 0.0, 1.0);
-                float localRadius = mix(2.35, 0.055, along);
-                float radial = length(vLocalPosition.xz) / max(localRadius, 0.045);
-                float softEdge = 1.0 - smoothstep(0.12, 1.0, radial);
-                float endFade = smoothstep(0.0, 0.13, along)
-                              * (1.0 - smoothstep(0.78, 1.0, along));
-                float broadVariation = 0.82 + 0.12 * sin(uTime * 0.43 + vLocalPosition.x * 0.7 + vLocalPosition.z * 0.35);
-                float fineVariation = 0.94 + 0.06 * sin(uTime * 0.71 + along * 18.0 + vLocalPosition.x * 1.8);
-                float alpha = softEdge * endFade * broadVariation * fineVariation * uStrength * uReveal * 1.35;
-                if (alpha < 0.003) discard;
+                // UV.y=0は海底側の広い端、UV.y=1は水面側の細い光源側。
+                float along = clamp(vUv.y, 0.0, 1.0);
+                float lateral = abs(vUv.x - 0.5) * 2.0;
+                float beamWidth = mix(0.48, 0.105, along);
+                float softEdge = 1.0 - smoothstep(beamWidth * 0.48, beamWidth, lateral);
+                float endFade = smoothstep(0.0, 0.10, along)
+                              * (1.0 - smoothstep(0.90, 1.0, along));
+                float core = 0.72 + 0.28 * (1.0 - smoothstep(0.0, beamWidth, lateral));
+                float broadVariation = 0.82 + 0.12 * sin(uTime * 0.43 + vUv.x * 8.0 + along * 2.2);
+                float fineVariation = 0.94 + 0.06 * sin(uTime * 0.71 + along * 18.0 + vUv.x * 13.0);
+                float alpha = softEdge * endFade * core * broadVariation * fineVariation
+                            * uStrength * uReveal * 0.62;
+                if (alpha < 0.002) discard;
                 gl_FragColor = vec4(uColor * (0.88 + 0.12 * fineVariation), alpha);
             }
         `,
@@ -63,15 +65,22 @@ function createUnderwaterLightRays() {
     ];
     underwaterRayMeshes = [];
     placements.forEach(([x, z, scale], index) => {
-        const ray = new THREE.Mesh(geometry, underwaterRayMaterial);
+        const ray = new THREE.Group();
         ray.position.set(x, -4.4, z);
         ray.scale.setScalar(scale);
+        // 直交する2枚の薄い光幕を重ね、カメラの向きに依存せず光芒を視認できるようにする。
+        const sheetA = new THREE.Mesh(geometry, underwaterRayMaterial);
+        const sheetB = new THREE.Mesh(geometry, underwaterRayMaterial);
+        sheetB.rotation.y = Math.PI * 0.5;
+        for (const sheet of [sheetA, sheetB]) {
+            sheet.renderOrder = 2;
+            sheet.frustumCulled = false;
+            ray.add(sheet);
+        }
         ray.quaternion.setFromUnitVectors(
             new THREE.Vector3(0, 1, 0),
             underwaterRayLightDirection
         );
-        ray.renderOrder = 2;
-        ray.frustumCulled = false;
         ray.visible = false;
         ray.userData.rayPhase = index * 1.73;
         scene.add(ray);
