@@ -12,7 +12,7 @@ function createUnderwaterLightRays() {
         uniforms: {
             uTime: { value: 0 },
             uColor: { value: new THREE.Color(0xbceeff) },
-            uStrength: { value: 0.22 },
+            uStrength: { value: 0.42 },
             uReveal: { value: 0 }
         },
         vertexShader: `
@@ -40,7 +40,7 @@ function createUnderwaterLightRays() {
                               * (1.0 - smoothstep(0.78, 1.0, along));
                 float broadVariation = 0.82 + 0.12 * sin(uTime * 0.43 + vLocalPosition.x * 0.7 + vLocalPosition.z * 0.35);
                 float fineVariation = 0.94 + 0.06 * sin(uTime * 0.71 + along * 18.0 + vLocalPosition.x * 1.8);
-                float alpha = softEdge * endFade * broadVariation * fineVariation * uStrength * uReveal;
+                float alpha = softEdge * endFade * broadVariation * fineVariation * uStrength * uReveal * 1.35;
                 if (alpha < 0.003) discard;
                 gl_FragColor = vec4(uColor * (0.88 + 0.12 * fineVariation), alpha);
             }
@@ -52,11 +52,14 @@ function createUnderwaterLightRays() {
         toneMapped: false
     });
 
+    // 岩の周囲・初期カメラの視野にも光芒が入るよう、近景から遠景へ重ねて配置。
     const placements = [
-        [-34, -28, 0.88], [-20, -9, 1.08], [-7, -32, 0.78],
-        [10, -22, 1.18], [27, -12, 0.92], [36, 14, 1.12],
-        [18, 31, 0.82], [-3, 23, 1.0], [-25, 29, 0.9],
-        [-39, 4, 0.76], [4, 5, 0.86], [31, -34, 0.8]
+        [-8, -5, 1.02], [-5, 3, 0.92], [-2, -8, 0.86],
+        [2, -4, 1.12], [6, 1, 0.96], [8, 7, 0.88],
+        [-9, 8, 0.90], [0, 8, 1.04], [4, 5, 0.94],
+        [-13, -12, 0.92], [13, -7, 1.0], [12, 12, 0.90],
+        [-15, 2, 0.84], [1, -14, 0.88], [16, 4, 0.86],
+        [-4, 14, 0.90], [9, -14, 0.82], [-12, 13, 0.86]
     ];
     underwaterRayMeshes = [];
     placements.forEach(([x, z, scale], index) => {
@@ -772,7 +775,7 @@ function updateUnderwaterLightRays(time) {
                     rayNightColor.lerp(rayDayColor, dayRatio * 0.72 + sunsetRatio * 0.12)
                 );
                 underwaterRayMaterial.uniforms.uStrength.value =
-                    0.19 + dayRatio * 0.13 + sunsetRatio * 0.025 + nightRatio * 0.035;
+                    0.32 + dayRatio * 0.18 + sunsetRatio * 0.035 + nightRatio * 0.055;
                 const lightSource = sunElevation > -5 ? sun : moon;
                 underwaterRayLightDirection.set(
                     lightSource.x * 0.22,
