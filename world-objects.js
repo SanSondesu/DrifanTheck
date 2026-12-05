@@ -343,31 +343,21 @@
             }
 
             function makeCrabClaw(group, side, size) {
-                // 手のひらは角の取れた多角形、指は上下に分かれた細い鎌形。
-                const palmShape = new THREE.Shape();
-                // ハサミの掌は横に広がる薄い甲殻にし、厚い円盤状に見えないようにする。
-                palmShape.moveTo(-0.105, -0.095);
-                palmShape.quadraticCurveTo(-0.15, 0.015, -0.075, 0.135);
-                palmShape.quadraticCurveTo(0.025, 0.185, 0.135, 0.09);
-                palmShape.lineTo(0.145, -0.065);
-                palmShape.quadraticCurveTo(0.025, -0.17, -0.105, -0.095);
-                const palmGeo = new THREE.ExtrudeGeometry(palmShape, {
-                    depth: 0.052, bevelEnabled: true, bevelSegments: 2,
-                    bevelSize: 0.014, bevelThickness: 0.012, steps: 1
-                });
-                palmGeo.rotateX(-Math.PI / 2);
-                const palm = new THREE.Mesh(palmGeo, creatureMats.crab);
+                // ハサミを「円盤」ではなく、薄い掌＋上下2本の細い指で構成する。
+                // 球をY方向に扁平化した掌は、厚みを抑えつつ自然な甲殻の丸みを残す。
+                const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), creatureMats.crab);
+                palm.scale.set(0.125 * size, 0.047 * size, 0.155 * size);
                 palm.position.set(side * 0.48, 0.18, -0.43);
-                palm.scale.set(size, size, size);
                 group.add(palm);
+
+                const pincer = new THREE.Group();
+                pincer.position.set(side * 0.48, 0.18, -0.43);
+                pincer.scale.setScalar(size);
+                group.add(pincer);
                 const fingerMat = creatureMats.shellLight;
-                const upper = new THREE.Group();
-                upper.position.set(side * 0.48, 0.18, -0.43);
-                upper.scale.setScalar(size);
-                group.add(upper);
-                const mirror = side < 0 ? -1 : 1;
-                makeLimbSegment(upper, [0.065 * mirror, 0.075, -0.025], [0.245 * mirror, 0.105, -0.19], 0.032, 0.0055, fingerMat);
-                makeLimbSegment(upper, [0.065 * mirror, -0.068, -0.025], [0.245 * mirror, -0.085, -0.19], 0.029, 0.005, fingerMat);
+                // 上下の指先を内側へ向け、中央に小さな開口部を残す。先端は極細。
+                makeLimbSegment(pincer, [0, 0.036, -0.105], [side * 0.018, 0.008, -0.285], 0.019, 0.0028, fingerMat);
+                makeLimbSegment(pincer, [0, -0.036, -0.105], [side * 0.018, -0.008, -0.285], 0.019, 0.0028, fingerMat);
                 return palm;
             }
 
