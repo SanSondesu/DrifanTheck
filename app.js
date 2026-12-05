@@ -378,6 +378,7 @@ let scene, camera, renderer, water, sky;
             particleGeo = new THREE.SphereGeometry(0.4, 16, 16); 
 
             createSunAndMoon();
+            createUnderwaterLightRays();
             createStars();
             createShootingStar(); 
             createParticleTexture();
