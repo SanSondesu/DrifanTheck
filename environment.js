@@ -1,4 +1,101 @@
 /* environment.js: feature functions using shared app.js state. */
+/* 水面から海底へ差し込む光芒。海底観察時のみ表示し、昼夜で色と強さを変える。 */
+let underwaterRayMaterial = null;
+let underwaterRayMeshes = [];
+const underwaterRayLightDirection = new THREE.Vector3(0.25, 0.92, -0.28);
+
+function createUnderwaterLightRays() {
+    if (!scene || underwaterRayMaterial) return;
+
+    const geometry = new THREE.CylinderGeometry(0.055, 2.35, 10, 14, 12, true);
+    underwaterRayMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+            uTime: { value: 0 },
+            uColor: { value: new THREE.Color(0xbceeff) },
+            uStrength: { value: 0.22 },
+            uReveal: { value: 0 }
+        },
+        vertexShader: `
+            varying vec3 vLocalPosition;
+            varying vec2 vUv;
+            void main() {
+                vLocalPosition = position;
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `,
+        fragmentShader: `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uStrength;
+            uniform float uReveal;
+            varying vec3 vLocalPosition;
+            varying vec2 vUv;
+            void main() {
+                float along = clamp(vUv.y, 0.0, 1.0);
+                float localRadius = mix(2.35, 0.055, along);
+                float radial = length(vLocalPosition.xz) / max(localRadius, 0.045);
+                float softEdge = 1.0 - smoothstep(0.12, 1.0, radial);
+                float endFade = smoothstep(0.0, 0.13, along)
+                              * (1.0 - smoothstep(0.78, 1.0, along));
+                float broadVariation = 0.82 + 0.12 * sin(uTime * 0.43 + vLocalPosition.x * 0.7 + vLocalPosition.z * 0.35);
+                float fineVariation = 0.94 + 0.06 * sin(uTime * 0.71 + along * 18.0 + vLocalPosition.x * 1.8);
+                float alpha = softEdge * endFade * broadVariation * fineVariation * uStrength * uReveal;
+                if (alpha < 0.003) discard;
+                gl_FragColor = vec4(uColor * (0.88 + 0.12 * fineVariation), alpha);
+            }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false
+    });
+
+    const placements = [
+        [-34, -28, 0.88], [-20, -9, 1.08], [-7, -32, 0.78],
+        [10, -22, 1.18], [27, -12, 0.92], [36, 14, 1.12],
+        [18, 31, 0.82], [-3, 23, 1.0], [-25, 29, 0.9],
+        [-39, 4, 0.76], [4, 5, 0.86], [31, -34, 0.8]
+    ];
+    underwaterRayMeshes = [];
+    placements.forEach(([x, z, scale], index) => {
+        const ray = new THREE.Mesh(geometry, underwaterRayMaterial);
+        ray.position.set(x, -4.4, z);
+        ray.scale.setScalar(scale);
+        ray.quaternion.setFromUnitVectors(
+            new THREE.Vector3(0, 1, 0),
+            underwaterRayLightDirection
+        );
+        ray.renderOrder = 2;
+        ray.frustumCulled = false;
+        ray.visible = false;
+        ray.userData.rayPhase = index * 1.73;
+        scene.add(ray);
+        underwaterRayMeshes.push(ray);
+    });
+}
+
+function updateUnderwaterLightRays(time) {
+    if (!underwaterRayMaterial) return;
+    underwaterRayMaterial.uniforms.uTime.value = time;
+    const reveal = (typeof isSeabedViewActive !== 'undefined' && isSeabedViewActive)
+        ? (SEABED_VIEW_REVEAL ? SEABED_VIEW_REVEAL.value : 1) : 0;
+    underwaterRayMaterial.uniforms.uReveal.value = THREE.MathUtils.clamp(reveal, 0, 1);
+    underwaterRayMeshes.forEach(ray => {
+        ray.visible = reveal > 0.005;
+        // 光芒は水面の揺れに合わせて、ごく小さく異なる周期で傾きを変える。
+        const phase = ray.userData.rayPhase || 0;
+        const tiltX = Math.sin(time * 0.17 + phase) * 0.018;
+        const tiltZ = Math.cos(time * 0.14 + phase * 0.8) * 0.018;
+        const direction = underwaterRayLightDirection.clone();
+        direction.x += tiltX;
+        direction.z += tiltZ;
+        direction.normalize();
+        ray.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    });
+}
+
         function createSunAndMoon() {
             const sunGeo = new THREE.SphereGeometry(35, 32, 32); 
             const sunMat = new THREE.MeshBasicMaterial({
@@ -667,6 +764,22 @@
             sunOpacity *= (1.0 - Math.pow(sunsetRatio, 0.6)); 
             sunMesh.material.opacity = sunOpacity;
             
+            if (underwaterRayMaterial) {
+                // 昼は太陽光の淡い白青、夜は月光の銀青。夜間も消灯しない。
+                const rayDayColor = new THREE.Color(0xd9f4ff);
+                const rayNightColor = new THREE.Color(0x83b9e8);
+                underwaterRayMaterial.uniforms.uColor.value.copy(
+                    rayNightColor.lerp(rayDayColor, dayRatio * 0.72 + sunsetRatio * 0.12)
+                );
+                underwaterRayMaterial.uniforms.uStrength.value =
+                    0.19 + dayRatio * 0.13 + sunsetRatio * 0.025 + nightRatio * 0.035;
+                const lightSource = sunElevation > -5 ? sun : moon;
+                underwaterRayLightDirection.set(
+                    lightSource.x * 0.22,
+                    Math.max(0.42, Math.abs(lightSource.y) * 0.34),
+                    lightSource.z * 0.22
+                ).normalize();
+            }
             if (bioluminescence) bioluminescence.material.uniforms.globalOpacity.value = nightRatio * 0.8;
             if (stars) stars.material.uniforms.globalOpacity.value = nightRatio;
             if (moonMesh) moonMesh.material.opacity = nightRatio;
@@ -827,6 +940,7 @@
             const frameScale = deltaSeconds * 60;
             const time = now * 0.001;
             const nowMs = now;
+            updateUnderwaterLightRays(time);
             if (typeof updateSeabedMotion === 'function') updateSeabedMotion(time);
             const currentWaterLevel = water ? water.position.y : 0;
             const waterLevelDelta = currentWaterLevel - lastKnownWaterLevel;
