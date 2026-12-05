@@ -346,7 +346,8 @@
                 // ハサミを「円盤」ではなく、薄い掌＋上下2本の細い指で構成する。
                 // 球をY方向に扁平化した掌は、厚みを抑えつつ自然な甲殻の丸みを残す。
                 const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), creatureMats.crab);
-                palm.scale.set(0.125 * size, 0.047 * size, 0.155 * size);
+                // 観察カメラ側（前方Z）から見て薄く見えるよう、奥行きZを最も薄くする。
+                palm.scale.set(0.13 * size, 0.085 * size, 0.038 * size);
                 palm.position.set(side * 0.48, 0.18, -0.43);
                 group.add(palm);
 
