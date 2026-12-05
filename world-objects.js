@@ -342,23 +342,31 @@
                 return shell;
             }
 
-            function makeCrabClaw(group, side, size) {
-                // ハサミを「円盤」ではなく、薄い掌＋上下2本の細い指で構成する。
-                // 球をY方向に扁平化した掌は、厚みを抑えつつ自然な甲殻の丸みを残す。
-                const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), creatureMats.crab);
-                // 観察カメラ側（前方Z）から見て薄く見えるよう、奥行きZを最も薄くする。
-                palm.scale.set(0.13 * size, 0.085 * size, 0.038 * size);
-                palm.position.set(side * 0.48, 0.18, -0.43);
+            function makeCrabClaw(group, side, size, center) {
+                // 掌はカニの背甲と同じ「ふくらみのある楕円」。薄い円盤にはしない。
+                // center を渡すことで、カニでは腕の先端、ヤドカリでは前半身の横へ正確につなぐ。
+                const clawCenter = center || [side * 0.48, 0.19, -0.43];
+                const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), creatureMats.crab);
+                palm.scale.set(0.125 * size, 0.092 * size, 0.145 * size);
+                palm.position.set(clawCenter[0], clawCenter[1], clawCenter[2]);
                 group.add(palm);
 
+                // 掌の前端に小さな関節状のつなぎを置き、指が浮いて見えるのを防ぐ。
+                const knuckle = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), creatureMats.crabDark);
+                knuckle.scale.set(0.073 * size, 0.060 * size, 0.068 * size);
+                knuckle.position.set(clawCenter[0], clawCenter[1] - 0.006 * size, clawCenter[2] - 0.105 * size);
+                group.add(knuckle);
+
                 const pincer = new THREE.Group();
-                pincer.position.set(side * 0.48, 0.18, -0.43);
+                pincer.position.set(clawCenter[0], clawCenter[1], clawCenter[2]);
                 pincer.scale.setScalar(size);
                 group.add(pincer);
+
+                // 2本の指は掌から自然に生え、先端だけが向かい合う。
+                // 指の根元は太く、先端へ滑らかに細くなる。上下の間隔を保ち、閉じた棒に見せない。
                 const fingerMat = creatureMats.shellLight;
-                // 上下の指先を内側へ向け、中央に小さな開口部を残す。先端は極細。
-                makeLimbSegment(pincer, [0, 0.036, -0.105], [side * 0.018, 0.008, -0.285], 0.019, 0.0028, fingerMat);
-                makeLimbSegment(pincer, [0, -0.036, -0.105], [side * 0.018, -0.008, -0.285], 0.019, 0.0028, fingerMat);
+                makeLimbSegment(pincer, [0, 0.045, -0.105], [side * 0.012, 0.026, -0.285], 0.026, 0.0045, fingerMat);
+                makeLimbSegment(pincer, [0, -0.045, -0.105], [side * 0.012, -0.026, -0.285], 0.026, 0.0045, fingerMat);
                 return palm;
             }
 
@@ -491,8 +499,8 @@
                     makeLimbSegment(arm, [side * 0.20, 0.02, -0.17], [side * 0.30, -0.015, -0.28], 0.040, 0.030, creatureMats.leg);
                     g.add(arm);
                 }
-                makeCrabClaw(g, -1, 1.18);
-                makeCrabClaw(g, 1, 1.02);
+                makeCrabClaw(g, -1, 1.18, [-0.73, 0.185, -0.56]);
+                makeCrabClaw(g, 1, 1.02, [0.73, 0.185, -0.56]);
                 // 腹部の折りたたまれた小さな板（腹節）を下面に。
                 const abdomenShape = new THREE.Shape();
                 abdomenShape.moveTo(-0.16, 0.12);
