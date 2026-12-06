@@ -87,12 +87,14 @@
             // 独立した板ポリゴンや加算合成を使わず、地面から浮いたり発光したりしない。
             const causticUniforms = {
                 uCausticTime: { value: 0 },
-                uCausticReveal: { value: 0 }
+                uCausticReveal: { value: 0 },
+                uCausticCenter: { value: new THREE.Vector2(0, 0) }
             };
             sandMaterial.userData.causticUniforms = causticUniforms;
             sandMaterial.onBeforeCompile = shader => {
                 shader.uniforms.uCausticTime = causticUniforms.uCausticTime;
                 shader.uniforms.uCausticReveal = causticUniforms.uCausticReveal;
+                shader.uniforms.uCausticCenter = causticUniforms.uCausticCenter;
 
                 shader.vertexShader = shader.vertexShader.replace(
                     '#include <common>',
@@ -107,6 +109,7 @@
                     `#include <common>
                     uniform float uCausticTime;
                     uniform float uCausticReveal;
+                    uniform vec2 uCausticCenter;
                     varying vec3 vCausticWorldPosition;
 
                     float causticRoundBox(vec2 p, vec2 halfSize, float radius) {
@@ -133,7 +136,7 @@
                     `#include <color_fragment>
                     // 岩の足元付近に、丸・角丸四角・細長い形を少数重ねる。
                     // 形同士は部分的に重なり、境界は砂へ溶けるようにぼかす。
-                    vec2 causticXZ = vCausticWorldPosition.xz;
+                    vec2 causticXZ = vCausticWorldPosition.xz - uCausticCenter;
                     float ct = uCausticTime * 0.10;
                     float p1 = causticPatch(causticXZ,
                         vec2(-2.5 + sin(ct) * 0.18, -1.4 + cos(ct * 0.8) * 0.14),
@@ -151,14 +154,17 @@
                         vec2(-1.95 + sin(ct * 0.6) * 0.14, 2.0 + cos(ct * 0.7) * 0.12),
                         vec2(1.38, 0.64), -0.12, 0.42);
                     float patches = clamp(p1 * 0.62 + p2 * 0.52 + p3 * 0.58 + p4 * 0.46 + p5 * 0.42, 0.0, 1.0);
-                    float softAreaFade = 1.0 - smoothstep(7.0, 11.5, length(causticXZ));
+                    float softAreaFade = 1.0 - smoothstep(8.5, 14.0, length(causticXZ));
                     float gentleDrift = 0.88 + 0.12 * sin(ct * 1.6 + causticXZ.x * 0.12 + causticXZ.y * 0.09);
                     float caustic = patches * softAreaFade * gentleDrift * uCausticReveal;
                     // 砂色をわずかに明るくするだけ。加算発光・白い光線は使わない。
-                    diffuseColor.rgb *= 1.0 + caustic * 0.038;`
+                    diffuseColor.rgb *= 1.0 + caustic * 0.18;
+                    // 低い照明でも砂面に模様が残るよう、ごく弱い砂色の明るさを加える。
+                    // 光線・加算発光ではなく、面に貼り付いた淡い色むらとして見せる。
+                    diffuseColor.rgb += vec3(0.026, 0.027, 0.023) * caustic;`
                 );
             };
-            sandMaterial.customProgramCacheKey = () => 'drifantheck-soft-seabed-caustics-v1';
+            sandMaterial.customProgramCacheKey = () => 'drifantheck-soft-seabed-caustics-v2';
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
@@ -846,52 +852,118 @@
                 }
             }
 
-            // 貝殻：低い巻き貝の形に、螺旋の成長線を薄く重ねる。
+            // 貝殻：巻き貝と二枚貝を、石や平たい円盤に見えない立体形状へ再構成。
+            // 二枚貝は扇形の輪郭・ふくらんだ殻面・厚い縁・放射肋を別々に作る。
+            const createFanShellGeometry = (radius, depth, domeHeight) => {
+                const radialSteps = 12, angleSteps = 24, positions = [], indices = [];
+                const halfAngle = 1.12;
+                for (let rIndex = 0; rIndex <= radialSteps; rIndex++) {
+                    const r = rIndex / radialSteps;
+                    for (let aIndex = 0; aIndex <= angleSteps; aIndex++) {
+                        const a = -halfAngle + (aIndex / angleSteps) * halfAngle * 2;
+                        const spread = Math.sin(a);
+                        const x = spread * r * radius;
+                        const z = -depth * 0.42 + Math.cos(a) * r * depth;
+                        const y = domeHeight * Math.sin(r * Math.PI * 0.5) * (0.92 - Math.abs(a) / halfAngle * 0.20);
+                        positions.push(x, y, z);
+                    }
+                }
+                for (let r = 0; r < radialSteps; r++) {
+                    for (let a = 0; a < angleSteps; a++) {
+                        const a0 = r * (angleSteps + 1) + a;
+                        const b0 = a0 + angleSteps + 1;
+                        indices.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1);
+                    }
+                }
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.setIndex(indices);
+                geometry.computeVertexNormals();
+                return geometry;
+            };
+            const shellRibMaterial = creatureMats.shellLight;
             for (let i = 0; i < 210; i++) {
                 const shell = new THREE.Group();
-                const p = i < 36 ? randomNonLivingFloorPoint(2.6, 'rockside', i) : randomNonLivingFloorPoint();
-                const size = 0.17 + Math.random() * 0.19;
+                const p = i < 48 ? randomNonLivingFloorPoint(2.1, 'rockside', i) : randomNonLivingFloorPoint();
+                const size = 0.22 + Math.random() * 0.20;
                 const shellTone = shellMat[i % shellMat.length];
                 if (i % 2 === 0) {
-                    // 巻貝：丸い胴と尖った螺塔、開口部を分けて巻貝らしい輪郭に。
-                    addEllipsoid(shell, sphereGeo, shellTone, [0, size * 0.36, 0], [size * 0.78, size * 0.48, size * 1.15]);
-                    const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.38, size * 0.72, 8), shellMat[(i + 1) % shellMat.length]);
-                    tip.position.set(0, size * 0.52, size * 0.76);
+                    // 巻き貝：胴体から螺塔へ自然につながる、丸みのある低い巻き形状。
+                    const body = addEllipsoid(shell, sphereGeo, shellTone,
+                        [0, size * 0.30, 0], [size * 0.82, size * 0.64, size * 1.05]);
+                    body.material = shellTone;
+                    const whorl = addEllipsoid(shell, sphereGeo, shellMat[(i + 1) % shellMat.length],
+                        [0, size * 0.64, size * 0.42], [size * 0.48, size * 0.48, size * 0.56]);
+                    const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.31, size * 0.66, 10), shellMat[(i + 2) % shellMat.length]);
+                    tip.position.set(0, size * 0.83, size * 0.78);
                     tip.rotation.x = Math.PI * 0.5;
                     shell.add(tip);
-                    const lip = new THREE.Mesh(new THREE.TorusGeometry(size * 0.36, size * 0.025, 5, 14), creatureMats.shellLight);
-                    lip.position.set(0, size * 0.22, -size * 0.62);
-                    shell.add(lip);
-                } else {
-                    // 二枚貝：扇形の殻板と放射状の成長筋で巻貝・石と見分けやすくする。
-                    const fan = new THREE.Shape();
-                    fan.moveTo(-size * 0.68, 0);
-                    fan.bezierCurveTo(-size * 0.82, size * 0.42, -size * 0.48, size * 0.92, 0, size);
-                    fan.bezierCurveTo(size * 0.48, size * 0.92, size * 0.82, size * 0.42, size * 0.68, 0);
-                    fan.lineTo(-size * 0.68, 0);
-                    const shellPlate = new THREE.Mesh(
-                        new THREE.ExtrudeGeometry(fan, { depth: size * 0.16, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: size * 0.035, bevelThickness: size * 0.025 }),
-                        shellTone
-                    );
-                    shellPlate.geometry.rotateX(-Math.PI / 2);
-                    shellPlate.position.y = size * 0.12;
-                    shell.add(shellPlate);
-                    for (let rib = -4; rib <= 4; rib++) {
-                        const x = rib * size * 0.14;
-                        const curve = new THREE.QuadraticBezierCurve3(
-                            new THREE.Vector3(0, size * 0.25, 0),
-                            new THREE.Vector3(x * 0.52, size * 0.30, -size * 0.34),
-                            new THREE.Vector3(x, size * 0.24, -size * (0.58 + 0.10 * (1 - Math.abs(rib) / 4)))
-                        );
-                        shell.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, size * 0.012, 4, false), creatureMats.shellLight));
+                    const aperture = new THREE.Mesh(new THREE.TorusGeometry(size * 0.25, size * 0.035, 6, 16), creatureMats.shellDark);
+                    aperture.position.set(0, size * 0.23, -size * 0.78);
+                    aperture.rotation.x = Math.PI * 0.5;
+                    shell.add(aperture);
+                    // 成長線を胴の表面に沿わせ、単なる球の集合に見せない。
+                    for (let ring = 0; ring < 3; ring++) {
+                        const r = size * (0.48 + ring * 0.13);
+                        const curve = new THREE.EllipseCurve(0, 0, r * 0.78, r, 0.18, Math.PI * 1.82, false, 0);
+                        const points = curve.getPoints(24).map(v => new THREE.Vector3(v.x, size * 0.30 + Math.sqrt(Math.max(0, r*r-v.x*v.x-v.y*v.y))*0.42, v.y));
+                        shell.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, size * 0.012, 4, false), creatureMats.shellLight));
                     }
-                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.07, 8, 6), creatureMats.shellDark);
-                    hinge.position.set(0, size * 0.27, size * 0.015);
+                } else {
+                    // 二枚貝：厚みのある扇形の殻をふっくら盛り上げ、縁と筋を立体的に表現。
+                    const shellRadius = size * 1.12;
+                    const shellDepth = size * 0.92;
+                    const dome = size * 0.42;
+                    const upper = new THREE.Mesh(
+                        createFanShellGeometry(shellRadius, shellDepth, dome),
+                        new THREE.MeshStandardMaterial({ color: shellTone.color, roughness: 0.88, side: THREE.DoubleSide })
+                    );
+                    upper.position.y = size * 0.11;
+                    shell.add(upper);
+                    const rimPoints = [];
+                    for (let step = 0; step <= 28; step++) {
+                        const a = -1.12 + step / 28 * 2.24;
+                        rimPoints.push(new THREE.Vector3(
+                            Math.sin(a) * shellRadius,
+                            size * 0.12 + dome * (0.92 - Math.abs(a) / 1.12 * 0.20),
+                            -shellDepth * 0.42 + Math.cos(a) * shellDepth
+                        ));
+                    }
+                    shell.add(new THREE.Mesh(
+                        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 36, size * 0.045, 6, false),
+                        creatureMats.shellDark
+                    ));
+                    // 放射状の成長肋は殻面のカーブに沿わせる。太くしすぎず、陰影で読める太さに。
+                    for (let rib = -5; rib <= 5; rib++) {
+                        const a = rib / 5 * 0.94;
+                        const endX = Math.sin(a) * shellRadius * 0.96;
+                        const endZ = -shellDepth * 0.42 + Math.cos(a) * shellDepth * 0.96;
+                        const endY = size * 0.11 + dome * (0.92 - Math.abs(a) / 1.12 * 0.20);
+                        const ribCurve = new THREE.QuadraticBezierCurve3(
+                            new THREE.Vector3(0, size * 0.13, -shellDepth * 0.42),
+                            new THREE.Vector3(endX * 0.48, size * 0.11 + dome * 0.60, endZ * 0.54),
+                            new THREE.Vector3(endX, endY + size * 0.018, endZ)
+                        );
+                        shell.add(new THREE.Mesh(
+                            new THREE.TubeGeometry(ribCurve, 12, size * 0.014, 5, false),
+                            shellRibMaterial
+                        ));
+                    }
+                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.095, 10, 7), creatureMats.shellDark);
+                    hinge.position.set(0, size * 0.16, -shellDepth * 0.43);
                     shell.add(hinge);
+                    // 殻の内側が少し見える暗い縁を付け、外殻との厚みを明確にする。
+                    const inner = new THREE.Mesh(
+                        createFanShellGeometry(shellRadius * 0.82, shellDepth * 0.78, dome * 0.52),
+                        new THREE.MeshStandardMaterial({ color: 0x78665b, roughness: 0.94, side: THREE.DoubleSide })
+                    );
+                    inner.position.set(0, size * 0.035, size * 0.015);
+                    inner.scale.set(0.92, 0.42, 0.92);
+                    shell.add(inner);
                 }
                 shell.position.set(p[0], floorY, p[2]);
-                shell.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.28);
-                shell.scale.setScalar(1.5);
+                shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
+                shell.scale.setScalar(1.35);
                 shell.name = i % 2 === 0 ? 'Seabed-SpiralShell' : 'Seabed-BivalveShell';
                 scene.add(shell);
             }
