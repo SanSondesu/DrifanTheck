@@ -1,111 +1,19 @@
 /* environment.js: feature functions using shared app.js state. */
-/* 水面から海底へ差し込む光芒。海底観察時のみ表示し、昼夜で色と強さを変える。 */
-let underwaterRayMaterial = null;
-let underwaterRayMeshes = [];
-const underwaterRayLightDirection = new THREE.Vector3(0.25, 0.92, -0.28);
-
+/* 海底の砂面に重なる、ごく淡い水面ゆらぎ模様。強い光芒や発光表現は使わない。 */
 function createUnderwaterLightRays() {
-    if (!scene || underwaterRayMaterial) return;
-
-    // 光芒は円錐の側面ではなく、UVで幅を制御できる両面ビーム面として描く。
-    // 旧CylinderGeometryは表面のradial値が常に外周=1となり、softEdgeで全画素が消えていた。
-    const geometry = new THREE.PlaneGeometry(5.2, 10, 1, 24);
-    underwaterRayMaterial = new THREE.ShaderMaterial({
-        uniforms: {
-            uTime: { value: 0 },
-            uColor: { value: new THREE.Color(0xbceeff) },
-            uStrength: { value: 0.42 },
-            uReveal: { value: 0 }
-        },
-        vertexShader: `
-            varying vec2 vUv;
-            void main() {
-                vUv = uv;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-        `,
-        fragmentShader: `
-            uniform float uTime;
-            uniform vec3 uColor;
-            uniform float uStrength;
-            uniform float uReveal;
-            varying vec2 vUv;
-            void main() {
-                // UV.y=0は海底側の広い端、UV.y=1は水面側の細い光源側。
-                float along = clamp(vUv.y, 0.0, 1.0);
-                float lateral = abs(vUv.x - 0.5) * 2.0;
-                float beamWidth = mix(0.48, 0.105, along);
-                float softEdge = 1.0 - smoothstep(beamWidth * 0.48, beamWidth, lateral);
-                float endFade = smoothstep(0.0, 0.10, along)
-                              * (1.0 - smoothstep(0.90, 1.0, along));
-                float core = 0.72 + 0.28 * (1.0 - smoothstep(0.0, beamWidth, lateral));
-                float broadVariation = 0.82 + 0.12 * sin(uTime * 0.43 + vUv.x * 8.0 + along * 2.2);
-                float fineVariation = 0.94 + 0.06 * sin(uTime * 0.71 + along * 18.0 + vUv.x * 13.0);
-                float alpha = softEdge * endFade * core * broadVariation * fineVariation
-                            * uStrength * uReveal * 0.62;
-                if (alpha < 0.002) discard;
-                gl_FragColor = vec4(uColor * (0.88 + 0.12 * fineVariation), alpha);
-            }
-        `,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false
-    });
-
-    // 岩の周囲・初期カメラの視野にも光芒が入るよう、近景から遠景へ重ねて配置。
-    const placements = [
-        [-8, -5, 1.02], [-5, 3, 0.92], [-2, -8, 0.86],
-        [2, -4, 1.12], [6, 1, 0.96], [8, 7, 0.88],
-        [-9, 8, 0.90], [0, 8, 1.04], [4, 5, 0.94],
-        [-13, -12, 0.92], [13, -7, 1.0], [12, 12, 0.90],
-        [-15, 2, 0.84], [1, -14, 0.88], [16, 4, 0.86],
-        [-4, 14, 0.90], [9, -14, 0.82], [-12, 13, 0.86]
-    ];
-    underwaterRayMeshes = [];
-    placements.forEach(([x, z, scale], index) => {
-        const ray = new THREE.Group();
-        ray.position.set(x, -4.4, z);
-        ray.scale.setScalar(scale);
-        // 直交する2枚の薄い光幕を重ね、カメラの向きに依存せず光芒を視認できるようにする。
-        const sheetA = new THREE.Mesh(geometry, underwaterRayMaterial);
-        const sheetB = new THREE.Mesh(geometry, underwaterRayMaterial);
-        sheetB.rotation.y = Math.PI * 0.5;
-        for (const sheet of [sheetA, sheetB]) {
-            sheet.renderOrder = 2;
-            sheet.frustumCulled = false;
-            ray.add(sheet);
-        }
-        ray.quaternion.setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0),
-            underwaterRayLightDirection
-        );
-        ray.visible = false;
-        ray.userData.rayPhase = index * 1.73;
-        scene.add(ray);
-        underwaterRayMeshes.push(ray);
-    });
+    // 既存の初期化呼び出しとの互換性を保つための空関数。
+    // 実際の模様は海底マテリアルのシェーダー内で描画する。
 }
 
 function updateUnderwaterLightRays(time) {
-    if (!underwaterRayMaterial) return;
-    underwaterRayMaterial.uniforms.uTime.value = time;
+    if (typeof seabed === 'undefined' || !seabed || !seabed.material) return;
+    const uniforms = seabed.material.userData && seabed.material.userData.causticUniforms;
+    if (!uniforms) return;
+
+    uniforms.uCausticTime.value = time;
     const reveal = (typeof isSeabedViewActive !== 'undefined' && isSeabedViewActive)
         ? (SEABED_VIEW_REVEAL ? SEABED_VIEW_REVEAL.value : 1) : 0;
-    underwaterRayMaterial.uniforms.uReveal.value = THREE.MathUtils.clamp(reveal, 0, 1);
-    underwaterRayMeshes.forEach(ray => {
-        ray.visible = reveal > 0.005;
-        // 光芒は水面の揺れに合わせて、ごく小さく異なる周期で傾きを変える。
-        const phase = ray.userData.rayPhase || 0;
-        const tiltX = Math.sin(time * 0.17 + phase) * 0.018;
-        const tiltZ = Math.cos(time * 0.14 + phase * 0.8) * 0.018;
-        const direction = underwaterRayLightDirection.clone();
-        direction.x += tiltX;
-        direction.z += tiltZ;
-        direction.normalize();
-        ray.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
-    });
+    uniforms.uCausticReveal.value = THREE.MathUtils.clamp(reveal, 0, 1);
 }
 
         function createSunAndMoon() {
@@ -776,22 +684,7 @@ function updateUnderwaterLightRays(time) {
             sunOpacity *= (1.0 - Math.pow(sunsetRatio, 0.6)); 
             sunMesh.material.opacity = sunOpacity;
             
-            if (underwaterRayMaterial) {
-                // 昼は太陽光の淡い白青、夜は月光の銀青。夜間も消灯しない。
-                const rayDayColor = new THREE.Color(0xd9f4ff);
-                const rayNightColor = new THREE.Color(0x83b9e8);
-                underwaterRayMaterial.uniforms.uColor.value.copy(
-                    rayNightColor.lerp(rayDayColor, dayRatio * 0.72 + sunsetRatio * 0.12)
-                );
-                underwaterRayMaterial.uniforms.uStrength.value =
-                    0.32 + dayRatio * 0.18 + sunsetRatio * 0.035 + nightRatio * 0.055;
-                const lightSource = sunElevation > -5 ? sun : moon;
-                underwaterRayLightDirection.set(
-                    lightSource.x * 0.22,
-                    Math.max(0.42, Math.abs(lightSource.y) * 0.34),
-                    lightSource.z * 0.22
-                ).normalize();
-            }
+            // 水面ゆらぎは昼夜で色・強さを変えず、砂になじむ淡さを保つ。
             if (bioluminescence) bioluminescence.material.uniforms.globalOpacity.value = nightRatio * 0.8;
             if (stars) stars.material.uniforms.globalOpacity.value = nightRatio;
             if (moonMesh) moonMesh.material.opacity = nightRatio;
