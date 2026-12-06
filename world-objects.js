@@ -183,7 +183,7 @@
             const mat = (color, roughness = 0.82, extra = {}) =>
                 new THREE.MeshStandardMaterial({ color, roughness, ...extra });
             const shellMat = [
-                mat(0x8f7963, 0.9), mat(0xb4a18a, 0.92), mat(0x6f6258, 0.9)
+                mat(0x9a7b62, 0.9), mat(0xc3ad91, 0.92), mat(0x786251, 0.9)
             ];
             const sandPebbleMat = [
                 mat(0x77766e, 0.96, { flatShading: true }),
