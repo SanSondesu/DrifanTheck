@@ -43,8 +43,8 @@
             sandTexture.magFilter = THREE.LinearFilter;
 
             // のぞく視点から遠景で砂地の端が見えにくいよう、床面を1.5倍に拡張。
-            // 分割数も増やし、頂点間隔を約5→約6ワールド単位に保って起伏の形を維持する。
-            // 中心位置・基準高さ・起伏関数・海底オブジェクトの配置範囲は変更しない。
+            // 分割数は維持し、広い砂丘状の起伏を強めて、細かな凹凸も少しだけ見えやすくする。
+            // 中心位置・基準高さ・起伏の波長・海底オブジェクトの配置範囲は維持する。
             const sandGeometry = new THREE.PlaneGeometry(2400, 1800, 400, 300);
             const sandPositions = sandGeometry.attributes.position;
             for (let i = 0; i < sandPositions.count; i++) {
@@ -142,7 +142,7 @@
                                 float h1 = causticHash(cell + 3.17);
                                 float h2 = causticHash(cell + 19.73);
                                 float h3 = causticHash(cell + 41.91);
-                                vec2 cellOffset = vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64);
+                                vec2 cellOffset = vec2(0.34 + h1 * 0.32, 0.34 + h2 * 0.32);
                                 float phase = h3 * 6.2831853;
                                 vec2 drift = vec2(sin(time * 0.32 + phase), cos(time * 0.27 + phase * 1.7)) * (0.22 + h2 * 0.42);
                                 // セルを観察対象の中心に対して左右対称に散らし、岩の足元にも模様を配置。
