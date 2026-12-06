@@ -65,9 +65,9 @@
                 sandPositions.setZ(i,
                     // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。
                     // 急斜面や岩山にはせず、海底らしい緩やかな高低差を視認できる強さにする。
-                    broadRise * 0.22 +
-                    fineUndulation * 0.025 +
-                    microTexture * 0.006
+                    broadRise * 0.34 +
+                    fineUndulation * 0.040 +
+                    microTexture * 0.009
                 );
             }
             sandPositions.needsUpdate = true;
@@ -145,7 +145,8 @@
                                 vec2 cellOffset = vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64);
                                 float phase = h3 * 6.2831853;
                                 vec2 drift = vec2(sin(time * 0.32 + phase), cos(time * 0.27 + phase * 1.7)) * (0.22 + h2 * 0.42);
-                                vec2 patchWorldCenter = center + (cell + cellOffset) * 32.0 + drift;
+                                // セルを観察対象の中心に対して左右対称に散らし、岩の足元にも模様を配置。
+                                vec2 patchWorldCenter = center + (cell + cellOffset - 0.5) * 32.0 + drift;
                                 float angle = h2 * 3.1415926 + sin(time * 0.19 + phase) * 0.035;
                                 float c = cos(angle), sn = sin(angle);
                                 vec2 p = mat2(c, -sn, sn, c) * (worldXZ - patchWorldCenter);
@@ -201,12 +202,31 @@
             seabed.frustumCulled = false;
             seabed.renderOrder = 0;
             seabed.userData.floorY = seabedHeight;
+            seabed.userData.heightAt = (x, z) => sandSurfaceYAt(x, z);
             seabed.receiveShadow = false;
             scene.add(seabed);
 
             // 海底の生き物・漂着物。透明化モードで見えることを前提に、
             // 砂面に接する小さなスケールで配置する。
             const floorY = seabedHeight + 0.035;
+            // 砂面の起伏と各オブジェクトの接地高を一致させる（PlaneGeometryはZ方向を反転して配置）。
+            const sandReliefAt = (x, z) => {
+                const localZ = -z;
+                const broadRise =
+                    Math.sin(x * 0.012 + Math.sin(localZ * 0.009) * 0.7) * 0.48 +
+                    Math.sin(localZ * 0.016 - x * 0.006) * 0.32 +
+                    Math.sin((x + localZ) * 0.008) * 0.20;
+                const fineUndulation =
+                    Math.sin(x * 0.13 + Math.sin(localZ * 0.11) * 0.55) * 0.55 +
+                    Math.sin(localZ * 0.16 - x * 0.075) * 0.30 +
+                    Math.sin((x - localZ) * 0.21) * 0.15;
+                const microTexture =
+                    Math.sin(x * 0.34 + Math.sin(localZ * 0.27) * 0.6) * 0.55 +
+                    Math.sin(localZ * 0.41 - x * 0.19) * 0.30 +
+                    Math.sin((x + localZ) * 0.53) * 0.15;
+                return broadRise * 0.34 + fineUndulation * 0.040 + microTexture * 0.009;
+            };
+            const sandSurfaceYAt = (x, z) => seabedHeight + sandReliefAt(x, z) + 0.035;
             const mat = (color, roughness = 0.82, extra = {}) =>
                 new THREE.MeshStandardMaterial({ color, roughness, ...extra });
             const shellMat = [
@@ -270,7 +290,9 @@
             const randomFloorPoint = (minRadius = 18, maxRadius = 108) => {
                 const angle = Math.random() * Math.PI * 2;
                 const radius = minRadius + Math.random() * (maxRadius - minRadius);
-                return [Math.cos(angle) * radius, floorY, Math.sin(angle) * radius * 0.68];
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius * 0.68;
+                return [x, sandSurfaceYAt(x, z), z];
             };
             // 海底オブジェクト全体（石・貝・海藻・流木）は、岩の周辺〜視認しやすい範囲を主にする。
             // 遠景にも少数を残し、砂地全域が空っぽに見えないようにする。
@@ -326,7 +348,7 @@
                 const radius = rockBoundaryAt(centerX + Math.sin(angle), centerZ + Math.cos(angle)) + gap;
                 return [
                     centerX + Math.sin(angle) * radius,
-                    floorY,
+                    sandSurfaceYAt(centerX + Math.sin(angle) * radius, centerZ + Math.cos(angle) * radius),
                     centerZ + Math.cos(angle) * radius
                 ];
             };
@@ -396,7 +418,7 @@
                     });
                     if (valid) break;
                 }
-                return [x, floorY, z];
+                return [x, sandSurfaceYAt(x, z), z];
             };
 
             // デフォルメしたヤドカリ：丸い殻、大きめの目、小さくまとまった脚。
@@ -796,18 +818,18 @@
                     if (valid) break;
                 }
                 if (nearRock) nearRockCreatureIndex++;
-                return [x, floorY, z];
+                return [x, sandSurfaceYAt(x, z), z];
             }
             function placeCreature(group, name, nearRock = false) {
                 const p = randomCreatureFloorPoint(name, nearRock);
-                group.position.set(p[0], floorY, p[2]);
+                group.position.set(p[0], p[1], p[2]);
                 reservedCreaturePositions.push({
                     x: p[0], z: p[2],
                     radius: name.includes('Goby') ? 2.8 : name.includes('Starfish') ? 2.2 : 3.2
                 });
                 group.name = name;
                 group.userData.isSeabedLife = true;
-                group.userData.baseY = floorY;
+                group.userData.baseY = p[1];
                 group.userData.baseX = p[0];
                 group.userData.baseZ = p[2];
                 group.userData.baseRotationY = group.rotation.y;
@@ -858,7 +880,7 @@
                     const sx = 0.72 + Math.random() * 0.82;
                     const sz = 0.68 + Math.random() * 0.86;
                     const sy = 0.52 + Math.random() * 0.72;
-                    dummy.position.set(p[0], seabedHeight + size * sy * 0.75, p[2]);
+                    dummy.position.set(p[0], p[1] - 0.035 + size * sy * 0.75, p[2]);
                     dummy.scale.set(size * sx * 1.45, size * sy * 1.45, size * sz * 1.45);
                     dummy.rotation.set(
                         (Math.random() - 0.5) * 0.62,
@@ -988,7 +1010,7 @@
                     inner.scale.set(0.92, 0.42, 0.92);
                     shell.add(inner);
                 }
-                shell.position.set(p[0], floorY, p[2]);
+                shell.position.set(p[0], p[1], p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
                 shell.scale.setScalar(1.35);
                 shell.name = i % 2 === 0 ? 'Seabed-SpiralShell' : 'Seabed-BivalveShell';
@@ -1095,7 +1117,7 @@
                         clump.add(leaf);
                     }
                 }
-                clump.position.set(p[0], floorY, p[2]);
+                clump.position.set(p[0], p[1], p[2]);
                 clump.rotation.y = Math.random() * Math.PI * 2;
                 clump.name = 'Seabed-Seagrass-' + type;
                 clump.userData.motionKind = 'seaweed';
@@ -1268,7 +1290,7 @@
                 brokenEnd.scale.set(0.55, 0.72, 0.85);
                 wood.add(brokenEnd);
                 wood.scale.setScalar(1.5);
-                wood.position.set(p[0], floorY, p[2]);
+                wood.position.set(p[0], p[1], p[2]);
                 wood.rotation.y = Math.random() * Math.PI * 2;
                 wood.name = 'Seabed-Driftwood';
                 scene.add(wood);
