@@ -11,6 +11,10 @@ function updateUnderwaterLightRays(time) {
     if (!uniforms) return;
 
     uniforms.uCausticTime.value = time;
+    // 模様の中心を現在の観察対象へ追従させ、岩の周囲だけに固定されて見失われないようにする。
+    if (typeof controls !== 'undefined' && controls && controls.target && uniforms.uCausticCenter) {
+        uniforms.uCausticCenter.value.set(controls.target.x, controls.target.z);
+    }
     const reveal = (typeof isSeabedViewActive !== 'undefined' && isSeabedViewActive)
         ? (SEABED_VIEW_REVEAL ? SEABED_VIEW_REVEAL.value : 1) : 0;
     uniforms.uCausticReveal.value = THREE.MathUtils.clamp(reveal, 0, 1);
