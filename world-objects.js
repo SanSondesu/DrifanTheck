@@ -142,12 +142,13 @@
                                 float h1 = causticHash(cell + 3.17);
                                 float h2 = causticHash(cell + 19.73);
                                 float h3 = causticHash(cell + 41.91);
-                                vec2 patchCenter = (cell + vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64) - local) * 32.0;
+                                vec2 cellOffset = vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64);
                                 float phase = h3 * 6.2831853;
-                                patchCenter += vec2(sin(time * 0.32 + phase), cos(time * 0.27 + phase * 1.7)) * (0.22 + h2 * 0.42);
+                                vec2 drift = vec2(sin(time * 0.32 + phase), cos(time * 0.27 + phase * 1.7)) * (0.22 + h2 * 0.42);
+                                vec2 patchWorldCenter = center + (cell + cellOffset) * 32.0 + drift;
                                 float angle = h2 * 3.1415926 + sin(time * 0.19 + phase) * 0.035;
                                 float c = cos(angle), sn = sin(angle);
-                                vec2 p = mat2(c, -sn, sn, c) * (worldXZ - (center + (cell + vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64) - local) * 32.0 + patchCenter - (cell + vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64) - local) * 32.0));
+                                vec2 p = mat2(c, -sn, sn, c) * (worldXZ - patchWorldCenter);
                                 float sizeClass = h1;
                                 float shape = 0.0;
                                 float scale = mix(3.2, 13.5, pow(h2, 1.35));
