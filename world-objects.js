@@ -82,6 +82,76 @@
                 roughness: 0.98,
                 metalness: 0.0
             });
+
+            // 砂面そのものに、淡い丸・角丸四角形の水面ゆらぎを重ねる。
+            // 独立した板ポリゴンや加算合成を使わず、地面から浮いたり発光したりしない。
+            const causticUniforms = {
+                uCausticTime: { value: 0 },
+                uCausticReveal: { value: 0 }
+            };
+            sandMaterial.userData.causticUniforms = causticUniforms;
+            sandMaterial.onBeforeCompile = shader => {
+                shader.uniforms.uCausticTime = causticUniforms.uCausticTime;
+                shader.uniforms.uCausticReveal = causticUniforms.uCausticReveal;
+
+                shader.vertexShader = shader.vertexShader.replace(
+                    '#include <common>',
+                    '#include <common>\n varying vec3 vCausticWorldPosition;'
+                ).replace(
+                    '#include <begin_vertex>',
+                    '#include <begin_vertex>\n vec4 causticWorldPosition = modelMatrix * vec4(transformed, 1.0);\n vCausticWorldPosition = causticWorldPosition.xyz;'
+                );
+
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <common>',
+                    `#include <common>
+                    uniform float uCausticTime;
+                    uniform float uCausticReveal;
+                    varying vec3 vCausticWorldPosition;
+
+                    float causticRoundBox(vec2 p, vec2 halfSize, float radius) {
+                        vec2 q = abs(p) - halfSize + radius;
+                        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+                    }
+
+                    float causticPatch(vec2 worldXZ, vec2 center, vec2 size, float angle, float radius) {
+                        float c = cos(angle);
+                        float s = sin(angle);
+                        vec2 p = worldXZ - center;
+                        p = mat2(c, -s, s, c) * p;
+                        float d = causticRoundBox(p, size, radius);
+                        return 1.0 - smoothstep(-0.10, 0.30, d);
+                    }`
+                ).replace(
+                    '#include <color_fragment>',
+                    `#include <color_fragment>
+                    // 砂面の近くに少数の異なる形を薄く重ねる。輪郭と位置はゆっくり揺らす。
+                    vec2 causticXZ = vCausticWorldPosition.xz;
+                    float ct = uCausticTime * 0.10;
+                    float p1 = causticPatch(causticXZ,
+                        vec2(-6.0 + sin(ct) * 0.35, -3.5 + cos(ct * 0.8) * 0.25),
+                        vec2(2.15, 1.05), 0.22 + sin(ct * 0.7) * 0.035, 0.72);
+                    float p2 = causticPatch(causticXZ,
+                        vec2(-1.8 + cos(ct * 0.9) * 0.28, 2.6 + sin(ct) * 0.22),
+                        vec2(1.35, 1.35), -0.18, 0.90);
+                    float p3 = causticPatch(causticXZ,
+                        vec2(4.2 + sin(ct * 0.75) * 0.30, -1.2 + cos(ct) * 0.24),
+                        vec2(2.55, 0.82), -0.34, 0.56);
+                    float p4 = causticPatch(causticXZ,
+                        vec2(7.0 + cos(ct * 0.65) * 0.32, 4.8 + sin(ct * 0.85) * 0.24),
+                        vec2(1.25, 0.92), 0.48, 0.66);
+                    float p5 = causticPatch(causticXZ,
+                        vec2(-9.2 + sin(ct * 0.6) * 0.25, 7.0 + cos(ct * 0.7) * 0.25),
+                        vec2(1.65, 0.72), -0.12, 0.48);
+                    float patches = max(max(p1, p2), max(max(p3, p4), p5));
+                    float softAreaFade = 1.0 - smoothstep(13.0, 20.0, length(causticXZ));
+                    float gentleDrift = 0.88 + 0.12 * sin(ct * 1.6 + causticXZ.x * 0.12 + causticXZ.y * 0.09);
+                    float caustic = patches * softAreaFade * gentleDrift * uCausticReveal;
+                    // 砂色をわずかに明るくするだけ。加算発光・白い光線は使わない。
+                    diffuseColor.rgb *= 1.0 + caustic * 0.038;`
+                );
+            };
+            sandMaterial.customProgramCacheKey = () => 'drifantheck-soft-seabed-caustics-v1';
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
