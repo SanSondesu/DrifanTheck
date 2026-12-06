@@ -116,55 +116,69 @@
                         vec2 q = abs(p) - halfSize + radius;
                         return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
                     }
-
-                    float causticPatch(vec2 worldXZ, vec2 center, vec2 size, float angle, float radius) {
-                        float c = cos(angle);
-                        float s = sin(angle);
-                        vec2 p = worldXZ - center;
-                        p = mat2(c, -s, s, c) * p;
-                        float d = causticRoundBox(p, size, radius);
-                        return 1.0 - smoothstep(-0.10, 0.30, d);
+                    float causticTriangle(vec2 p, float size) {
+                        const float k = 1.7320508;
+                        p.x = abs(p.x) - size;
+                        p.y = p.y + size / k;
+                        if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) * 0.5;
+                        p.x -= clamp(p.x, -2.0 * size, 0.0);
+                        return -length(p) * sign(p.y);
                     }
-
-                    float causticEllipse(vec2 worldXZ, vec2 center, vec2 radius) {
-                        vec2 p = (worldXZ - center) / radius;
-                        float d = length(p) - 1.0;
-                        return 1.0 - smoothstep(-0.06, 0.22, d);
+                    float causticOutline(float distanceToEdge, float width) {
+                        float aa = max(fwidth(distanceToEdge) * 1.35, 0.012);
+                        return 1.0 - smoothstep(width - aa, width + aa, abs(distanceToEdge));
+                    }
+                    float causticHash(vec2 p) {
+                        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+                    }
+                    float causticField(vec2 worldXZ, vec2 center, float time) {
+                        // 32単位のセルごとに独立した輪郭模様を生成。視界全体へ均等に散らす。
+                        vec2 local = (worldXZ - center) / 32.0;
+                        vec2 baseCell = floor(local);
+                        float result = 0.0;
+                        for (int y = -2; y <= 2; y++) {
+                            for (int x = -2; x <= 2; x++) {
+                                vec2 cell = baseCell + vec2(float(x), float(y));
+                                float h1 = causticHash(cell + 3.17);
+                                float h2 = causticHash(cell + 19.73);
+                                float h3 = causticHash(cell + 41.91);
+                                vec2 patchCenter = (cell + vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64) - local) * 32.0;
+                                float phase = h3 * 6.2831853;
+                                patchCenter += vec2(sin(time * 0.32 + phase), cos(time * 0.27 + phase * 1.7)) * (0.22 + h2 * 0.42);
+                                float angle = h2 * 3.1415926 + sin(time * 0.19 + phase) * 0.035;
+                                float c = cos(angle), sn = sin(angle);
+                                vec2 p = mat2(c, -sn, sn, c) * (worldXZ - (center + (cell + vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64) - local) * 32.0 + patchCenter - (cell + vec2(0.18 + h1 * 0.64, 0.18 + h2 * 0.64) - local) * 32.0));
+                                float sizeClass = h1;
+                                float shape = 0.0;
+                                float scale = mix(3.2, 13.5, pow(h2, 1.35));
+                                if (sizeClass < 0.34) {
+                                    vec2 radius = vec2(scale * (0.85 + h3 * 0.5), scale * (0.58 + h1 * 0.35));
+                                    float d = length(p / radius) - 1.0;
+                                    shape = causticOutline(d, 0.075 + h3 * 0.035);
+                                } else if (sizeClass < 0.68) {
+                                    vec2 q = p / vec2(scale * (0.95 + h3 * 0.5), scale * (0.62 + h1 * 0.35));
+                                    float d = causticRoundBox(q, vec2(0.82, 0.82), 0.22);
+                                    shape = causticOutline(d, 0.055 + h3 * 0.025);
+                                } else {
+                                    float d = causticTriangle(p / scale, 1.0);
+                                    shape = causticOutline(d, 0.075 + h3 * 0.035);
+                                }
+                                result = max(result, shape * (0.55 + h3 * 0.25));
+                            }
+                        }
+                        return result;
                     }`
                 ).replace(
                     '#include <color_fragment>',
                     `#include <color_fragment>
-                    // 岩の足元付近に、丸・角丸四角・細長い形を少数重ねる。
-                    // 形同士は部分的に重なり、境界は砂へ溶けるようにぼかす。
-                    vec2 causticXZ = vCausticWorldPosition.xz - uCausticCenter;
-                    float ct = uCausticTime * 0.10;
-                    float p1 = causticPatch(causticXZ,
-                        vec2(-2.5 + sin(ct) * 0.18, -1.4 + cos(ct * 0.8) * 0.14),
-                        vec2(1.85, 0.92), 0.20 + sin(ct * 0.7) * 0.025, 0.62);
-                    float p2 = causticEllipse(causticXZ,
-                        vec2(-0.75 + cos(ct * 0.9) * 0.16, 0.05 + sin(ct) * 0.12),
-                        vec2(1.18, 1.02));
-                    float p3 = causticPatch(causticXZ,
-                        vec2(1.25 + sin(ct * 0.75) * 0.18, -0.55 + cos(ct) * 0.13),
-                        vec2(2.05, 0.72), -0.30, 0.48);
-                    float p4 = causticEllipse(causticXZ,
-                        vec2(2.55 + cos(ct * 0.65) * 0.14, 1.12 + sin(ct * 0.85) * 0.12),
-                        vec2(0.82, 0.74));
-                    float p5 = causticPatch(causticXZ,
-                        vec2(-1.95 + sin(ct * 0.6) * 0.14, 2.0 + cos(ct * 0.7) * 0.12),
-                        vec2(1.38, 0.64), -0.12, 0.42);
-                    float patches = clamp(p1 * 0.62 + p2 * 0.52 + p3 * 0.58 + p4 * 0.46 + p5 * 0.42, 0.0, 1.0);
-                    float softAreaFade = 1.0 - smoothstep(8.5, 14.0, length(causticXZ));
-                    float gentleDrift = 0.88 + 0.12 * sin(ct * 1.6 + causticXZ.x * 0.12 + causticXZ.y * 0.09);
-                    float caustic = patches * softAreaFade * gentleDrift * uCausticReveal;
-                    // 砂色をわずかに明るくするだけ。加算発光・白い光線は使わない。
-                    diffuseColor.rgb *= 1.0 + caustic * 0.18;
-                    // 低い照明でも砂面に模様が残るよう、ごく弱い砂色の明るさを加える。
-                    // 光線・加算発光ではなく、面に貼り付いた淡い色むらとして見せる。
-                    diffuseColor.rgb += vec3(0.026, 0.027, 0.023) * caustic;`
+                    // 岩の周囲に固定せず、観察範囲の広い領域へ輪郭だけの光模様を分散。
+                    vec2 causticXZ = vCausticWorldPosition.xz;
+                    float caustic = causticField(causticXZ, uCausticCenter, uCausticTime) * uCausticReveal;
+                    // 塗りつぶさず輪郭だけを砂色より少し明るくする。発光・光線表現は行わない。
+                    diffuseColor.rgb += vec3(0.075, 0.078, 0.068) * caustic;`
                 );
             };
-            sandMaterial.customProgramCacheKey = () => 'drifantheck-soft-seabed-caustics-v2';
+            sandMaterial.customProgramCacheKey = () => 'drifantheck-outline-caustics-v3';
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
