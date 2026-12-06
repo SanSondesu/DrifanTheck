@@ -121,30 +121,37 @@
                         p = mat2(c, -s, s, c) * p;
                         float d = causticRoundBox(p, size, radius);
                         return 1.0 - smoothstep(-0.10, 0.30, d);
+                    }
+
+                    float causticEllipse(vec2 worldXZ, vec2 center, vec2 radius) {
+                        vec2 p = (worldXZ - center) / radius;
+                        float d = length(p) - 1.0;
+                        return 1.0 - smoothstep(-0.06, 0.22, d);
                     }`
                 ).replace(
                     '#include <color_fragment>',
                     `#include <color_fragment>
-                    // 砂面の近くに少数の異なる形を薄く重ねる。輪郭と位置はゆっくり揺らす。
+                    // 岩の足元付近に、丸・角丸四角・細長い形を少数重ねる。
+                    // 形同士は部分的に重なり、境界は砂へ溶けるようにぼかす。
                     vec2 causticXZ = vCausticWorldPosition.xz;
                     float ct = uCausticTime * 0.10;
                     float p1 = causticPatch(causticXZ,
-                        vec2(-6.0 + sin(ct) * 0.35, -3.5 + cos(ct * 0.8) * 0.25),
-                        vec2(2.15, 1.05), 0.22 + sin(ct * 0.7) * 0.035, 0.72);
-                    float p2 = causticPatch(causticXZ,
-                        vec2(-1.8 + cos(ct * 0.9) * 0.28, 2.6 + sin(ct) * 0.22),
-                        vec2(1.35, 1.35), -0.18, 0.90);
+                        vec2(-2.5 + sin(ct) * 0.18, -1.4 + cos(ct * 0.8) * 0.14),
+                        vec2(1.85, 0.92), 0.20 + sin(ct * 0.7) * 0.025, 0.62);
+                    float p2 = causticEllipse(causticXZ,
+                        vec2(-0.75 + cos(ct * 0.9) * 0.16, 0.05 + sin(ct) * 0.12),
+                        vec2(1.18, 1.02));
                     float p3 = causticPatch(causticXZ,
-                        vec2(4.2 + sin(ct * 0.75) * 0.30, -1.2 + cos(ct) * 0.24),
-                        vec2(2.55, 0.82), -0.34, 0.56);
-                    float p4 = causticPatch(causticXZ,
-                        vec2(7.0 + cos(ct * 0.65) * 0.32, 4.8 + sin(ct * 0.85) * 0.24),
-                        vec2(1.25, 0.92), 0.48, 0.66);
+                        vec2(1.25 + sin(ct * 0.75) * 0.18, -0.55 + cos(ct) * 0.13),
+                        vec2(2.05, 0.72), -0.30, 0.48);
+                    float p4 = causticEllipse(causticXZ,
+                        vec2(2.55 + cos(ct * 0.65) * 0.14, 1.12 + sin(ct * 0.85) * 0.12),
+                        vec2(0.82, 0.74));
                     float p5 = causticPatch(causticXZ,
-                        vec2(-9.2 + sin(ct * 0.6) * 0.25, 7.0 + cos(ct * 0.7) * 0.25),
-                        vec2(1.65, 0.72), -0.12, 0.48);
-                    float patches = max(max(p1, p2), max(max(p3, p4), p5));
-                    float softAreaFade = 1.0 - smoothstep(13.0, 20.0, length(causticXZ));
+                        vec2(-1.95 + sin(ct * 0.6) * 0.14, 2.0 + cos(ct * 0.7) * 0.12),
+                        vec2(1.38, 0.64), -0.12, 0.42);
+                    float patches = clamp(p1 * 0.62 + p2 * 0.52 + p3 * 0.58 + p4 * 0.46 + p5 * 0.42, 0.0, 1.0);
+                    float softAreaFade = 1.0 - smoothstep(7.0, 11.5, length(causticXZ));
                     float gentleDrift = 0.88 + 0.12 * sin(ct * 1.6 + causticXZ.x * 0.12 + causticXZ.y * 0.09);
                     float caustic = patches * softAreaFade * gentleDrift * uCausticReveal;
                     // 砂色をわずかに明るくするだけ。加算発光・白い光線は使わない。
