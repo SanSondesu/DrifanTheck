@@ -149,20 +149,32 @@
                                 float angle = h2 * 3.1415926 + sin(time * 0.19 + phase) * 0.035;
                                 float c = cos(angle), sn = sin(angle);
                                 vec2 p = mat2(c, -sn, sn, c) * (worldXZ - patchWorldCenter);
-                                float sizeClass = h1;
-                                float shape = 0.0;
-                                float scale = mix(3.2, 13.5, pow(h2, 1.35));
-                                if (sizeClass < 0.34) {
-                                    vec2 radius = vec2(scale * (0.85 + h3 * 0.5), scale * (0.58 + h1 * 0.35));
-                                    float d = length(p / radius) - 1.0;
-                                    shape = causticOutline(d, 0.075 + h3 * 0.035);
-                                } else if (sizeClass < 0.68) {
-                                    vec2 q = p / vec2(scale * (0.95 + h3 * 0.5), scale * (0.62 + h1 * 0.35));
-                                    float d = causticRoundBox(q, vec2(0.82, 0.82), 0.22);
-                                    shape = causticOutline(d, 0.055 + h3 * 0.025);
-                                } else {
-                                    float d = causticTriangle(p / scale, 1.0);
-                                    shape = causticOutline(d, 0.075 + h3 * 0.035);
+                                // 3系統のみ：楕円単独／楕円＋四角／楕円＋三角。
+                                // 全体を小型化し、輪郭は細く、重なりの位置と角度に個体差を持たせる。
+                                float type = h1;
+                                float scale = mix(2.0, 7.4, pow(h2, 1.15));
+                                float ellipseAngle = angle + (h3 - 0.5) * 0.22;
+                                float ec = cos(ellipseAngle), es = sin(ellipseAngle);
+                                vec2 ep = mat2(ec, -es, es, ec) * p;
+                                vec2 ellipseRadius = vec2(scale * (0.78 + h3 * 0.30), scale * (0.62 + h2 * 0.22));
+                                float ellipseD = length(ep / ellipseRadius) - 1.0;
+                                float ellipseLine = causticOutline(ellipseD, 0.028 + h3 * 0.010);
+                                float shape = ellipseLine;
+                                if (type >= 0.34 && type < 0.68) {
+                                    float squareAngle = angle + 0.35 + (h2 - 0.5) * 0.55;
+                                    float sc = cos(squareAngle), ss = sin(squareAngle);
+                                    vec2 sp = mat2(sc, -ss, ss, sc) * (p - vec2(scale * (0.20 + h3 * 0.12), -scale * (0.16 + h2 * 0.16)));
+                                    vec2 squareScale = vec2(scale * (0.62 + h1 * 0.16), scale * (0.58 + h3 * 0.18));
+                                    float squareD = causticRoundBox(sp / squareScale, vec2(0.82, 0.82), 0.16);
+                                    float squareLine = causticOutline(squareD, 0.026 + h2 * 0.009);
+                                    shape = max(ellipseLine, squareLine);
+                                } else if (type >= 0.68) {
+                                    float triangleAngle = angle - 0.48 + (h3 - 0.5) * 0.62;
+                                    float tc = cos(triangleAngle), ts = sin(triangleAngle);
+                                    vec2 tp = mat2(tc, -ts, ts, tc) * (p - vec2(-scale * (0.16 + h2 * 0.16), scale * (0.18 + h3 * 0.12)));
+                                    float triangleD = causticTriangle(tp / (scale * (0.76 + h1 * 0.16)), 1.0);
+                                    float triangleLine = causticOutline(triangleD, 0.030 + h2 * 0.009);
+                                    shape = max(ellipseLine, triangleLine);
                                 }
                                 result = max(result, shape * (0.55 + h3 * 0.25));
                             }
@@ -179,7 +191,7 @@
                     diffuseColor.rgb += vec3(0.075, 0.078, 0.068) * caustic;`
                 );
             };
-            sandMaterial.customProgramCacheKey = () => 'drifantheck-outline-caustics-v3';
+            sandMaterial.customProgramCacheKey = () => 'drifantheck-fine-small-caustics-v4';
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
