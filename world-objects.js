@@ -184,19 +184,21 @@
                         // 岩の近傍には小さな輪郭光を追加。既存の広域模様は保ち、
                         // 岩の足元から周囲へ自然に密度がつながるよう、距離で穏やかに減衰させる。
                         float rockDistance = length(worldXZ);
-                        float nearRockFade = 1.0 - smoothstep(34.0, 64.0, rockDistance);
+                        // 岩の実寸が大きくても周辺一帯に小さな輪郭光が届くよう、
+                        // 減衰域を広げ、セル間隔を詰める。追加計算は岩近傍だけで行う。
+                        float nearRockFade = 1.0 - smoothstep(62.0, 116.0, rockDistance);
                         if (nearRockFade > 0.001) {
-                            vec2 fineLocal = worldXZ / 8.8;
+                            vec2 fineLocal = worldXZ / 6.2;
                             vec2 fineBaseCell = floor(fineLocal);
                             float fineResult = 0.0;
-                            for (int fy = -1; fy <= 1; fy++) {
-                                for (int fx = -1; fx <= 1; fx++) {
+                            for (int fy = -2; fy <= 2; fy++) {
+                                for (int fx = -2; fx <= 2; fx++) {
                                     vec2 fineCell = fineBaseCell + vec2(float(fx), float(fy));
                                     float fh1 = causticHash(fineCell + 73.1);
                                     float fh2 = causticHash(fineCell + 91.7);
                                     float fh3 = causticHash(fineCell + 117.3);
                                     vec2 fineOffset = vec2(0.30 + fh1 * 0.40, 0.30 + fh2 * 0.40);
-                                    vec2 fineCenter = (fineCell + fineOffset) * 8.8;
+                                    vec2 fineCenter = (fineCell + fineOffset) * 6.2;
                                     float finePhase = fh3 * 6.2831853;
                                     fineCenter += vec2(
                                         sin(time * 0.38 + finePhase),
@@ -205,7 +207,7 @@
                                     float fineAngle = fh2 * 3.1415926 + sin(time * 0.22 + finePhase) * 0.045;
                                     float fc = cos(fineAngle), fs = sin(fineAngle);
                                     vec2 fp = mat2(fc, -fs, fs, fc) * (worldXZ - fineCenter);
-                                    float fineSize = mix(0.72, 2.45, fh2);
+                                    float fineSize = mix(0.62, 2.05, fh2);
                                     float fineEllipseAngle = fineAngle + (fh1 - 0.5) * 0.28;
                                     float fec = cos(fineEllipseAngle), fes = sin(fineEllipseAngle);
                                     vec2 fep = mat2(fec, -fes, fes, fec) * fp;
@@ -617,27 +619,28 @@
                 }
                 const legs = [];
                 for (const side of [-1, 1]) {
-                    // 前方に見える2対を、付け根・膝・足首・先端が分かる自然な歩脚にする。
-                    for (let i = 0; i < 2; i++) {
+                    // 3対の見える歩脚を、甲羅の左右から扇状に張り出させる。
+                    for (let i = 0; i < 3; i++) {
                         const leg = new THREE.Group();
-                        leg.position.set(side * 0.22, 0.17, -0.19 + i * 0.21);
-                        const knee = [side * 0.16, -0.025, 0.055];
-                        const ankle = [side * 0.28, -0.082, 0.115];
-                        const toe = [side * 0.34, -0.125, 0.17];
-                        makeLimbSegment(leg, [0, 0, 0], knee, 0.046, 0.034, creatureMats.crabDark);
+                        const foreAft = i - 1;
+                        leg.position.set(side * 0.25, 0.16, -0.28 + i * 0.19);
+                        const knee = [side * 0.16, -0.018, foreAft * 0.045];
+                        const ankle = [side * 0.29, -0.058, foreAft * 0.080];
+                        const toe = [side * 0.39, -0.098, foreAft * 0.112];
+                        makeLimbSegment(leg, [0, 0, 0], knee, 0.040, 0.030, creatureMats.crabDark);
                         const kneeJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
-                        kneeJoint.scale.set(0.036, 0.032, 0.038);
+                        kneeJoint.scale.set(0.032, 0.028, 0.034);
                         kneeJoint.position.set(knee[0], knee[1], knee[2]);
                         leg.add(kneeJoint);
-                        makeLimbSegment(leg, knee, ankle, 0.033, 0.021, creatureMats.leg);
+                        makeLimbSegment(leg, knee, ankle, 0.029, 0.018, creatureMats.leg);
                         const ankleJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
-                        ankleJoint.scale.set(0.025, 0.022, 0.026);
+                        ankleJoint.scale.set(0.022, 0.020, 0.024);
                         ankleJoint.position.set(ankle[0], ankle[1], ankle[2]);
                         leg.add(ankleJoint);
-                        makeLimbSegment(leg, ankle, toe, 0.020, 0.006, creatureMats.leg);
+                        makeLimbSegment(leg, ankle, toe, 0.018, 0.005, creatureMats.leg);
                         const foot = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
-                        foot.scale.set(0.016, 0.013, 0.034);
-                        foot.position.set(toe[0] + side * 0.01, toe[1] - 0.004, toe[2] + 0.012);
+                        foot.scale.set(0.012, 0.010, 0.026);
+                        foot.position.set(toe[0] + side * 0.01, toe[1] - 0.003, toe[2] + foreAft * 0.012);
                         leg.add(foot);
                         g.add(leg);
                         legs.push(leg);
@@ -669,31 +672,30 @@
                 }
 
                 const legs = [];
-                // 左右4対の歩脚。短い弧を描く3節構造にし、先端には小さな接地足を付ける。
+                // 4対の歩脚を甲羅の左右から張り出させ、節の位置と足先を読み取りやすくする。
                 for (const side of [-1, 1]) {
                     for (let i = 0; i < 4; i++) {
                         const leg = new THREE.Group();
                         const foreAft = i - 1.5;
-                        leg.position.set(side * 0.46, 0.17, -0.25 + i * 0.17);
-                        const knee = [side * 0.19, 0.005, foreAft * 0.052];
-                        const ankle = [side * 0.34, -0.052, foreAft * 0.095];
-                        const toe = [side * 0.43, -0.105, foreAft * 0.125];
-                        // 胴側は少し太く、外側へ向かって自然に細くなる。関節は節の境目を隠す程度に丸める。
-                        makeLimbSegment(leg, [0, 0, 0], knee, 0.052, 0.038, creatureMats.crabDark);
+                        leg.position.set(side * 0.49, 0.145, -0.31 + i * 0.205);
+                        const knee = [side * 0.18, -0.005, foreAft * 0.050];
+                        const ankle = [side * 0.34, -0.048, foreAft * 0.092];
+                        const toe = [side * 0.45, -0.088, foreAft * 0.128];
+                        makeLimbSegment(leg, [0, 0, 0], knee, 0.045, 0.033, creatureMats.crabDark);
                         const kneeJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
-                        kneeJoint.scale.set(0.043, 0.038, 0.046);
+                        kneeJoint.scale.set(0.035, 0.031, 0.038);
                         kneeJoint.position.set(knee[0], knee[1], knee[2]);
                         leg.add(kneeJoint);
-                        makeLimbSegment(leg, knee, ankle, 0.037, 0.023, creatureMats.leg);
+                        makeLimbSegment(leg, knee, ankle, 0.032, 0.020, creatureMats.leg);
                         const ankleJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
-                        ankleJoint.scale.set(0.029, 0.026, 0.031);
+                        ankleJoint.scale.set(0.024, 0.021, 0.026);
                         ankleJoint.position.set(ankle[0], ankle[1], ankle[2]);
                         leg.add(ankleJoint);
-                        makeLimbSegment(leg, ankle, toe, 0.023, 0.007, creatureMats.leg);
+                        makeLimbSegment(leg, ankle, toe, 0.020, 0.0055, creatureMats.leg);
                         const foot = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
-                        foot.scale.set(0.018, 0.014, 0.043);
-                        foot.position.set(toe[0] + side * 0.012, toe[1] - 0.006, toe[2] + foreAft * 0.018);
-                        foot.rotation.y = side * -0.18;
+                        foot.scale.set(0.014, 0.011, 0.030);
+                        foot.position.set(toe[0] + side * 0.012, toe[1] - 0.004, toe[2] + foreAft * 0.014);
+                        foot.rotation.y = side * -0.16;
                         leg.add(foot);
                         g.add(leg);
                         legs.push(leg);
@@ -886,10 +888,12 @@
                     const rockDx = x - (rock ? rock.position.x : 0);
                     const rockDz = z - (rock ? rock.position.z : 0);
                     if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + 0.9) continue;
-                    const separation = nearRock ? 2.6 : 10.5;
+                    // 岩の近接枠では生き物同士を離しすぎず、周辺に確保した個体が
+                    // 予約範囲の重なりで配置失敗しないよう必要最小限の間隔にする。
+                    const separation = nearRock ? 1.65 : 10.5;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
-                        return dx * dx + dz * dz > (separation + point.radius * 0.45) ** 2;
+                        return dx * dx + dz * dz > (separation + point.radius * (nearRock ? 0.22 : 0.45)) ** 2;
                     });
                     if (valid) break;
                 }
@@ -1045,36 +1049,37 @@
                     const valveGeometry = bivalveValveGeometry;
                     // 既存の貝殻材質を共有し、個体ごとのマテリアル増加を避ける。
                     const upperMaterial = shellTone;
-                    const lowerMaterial = shellMat[(i + 1) % shellMat.length];
+                    // 上下殻をほぼ閉じた柔らかな楕円形にし、暗い内側や大きな隙間をなくす。
+                    const lowerMaterial = shellTone;
                     const upper = new THREE.Mesh(valveGeometry, upperMaterial);
-                    upper.scale.set(shellRadius, dome, shellDepth);
-                    upper.position.y = size * 0.025;
+                    upper.scale.set(shellRadius, dome * 0.92, shellDepth);
+                    upper.position.y = size * 0.018;
                     shell.add(upper);
 
                     const lower = new THREE.Mesh(valveGeometry, lowerMaterial);
-                    lower.scale.set(shellRadius * 0.97, dome * 0.82, shellDepth * 0.97);
+                    lower.scale.set(shellRadius * 0.96, dome * 0.76, shellDepth * 0.96);
                     lower.rotation.x = Math.PI;
-                    lower.position.set(0, -size * 0.018, size * 0.008);
+                    lower.position.set(0, -size * 0.014, size * 0.006);
                     shell.add(lower);
 
-                    // 合わせ目の後端に小さな蝶番を付け、貝の向きを読み取りやすくする。
-                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.065, 12, 8), creatureMats.shellLight);
-                    hinge.scale.set(1.15, 0.72, 0.78);
-                    hinge.position.set(0, size * 0.008, shellDepth * 0.91);
+                    // 蝶番は黒い球に見えないよう、殻色に近い小さな楕円にする。
+                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.047, 12, 8), creatureMats.shellLight);
+                    hinge.scale.set(1.25, 0.52, 0.72);
+                    hinge.position.set(0, size * 0.004, shellDepth * 0.88);
                     shell.add(hinge);
 
-                    // 殻の表面には控えめな成長筋を5本だけ。歯やトゲに見える鋭さは出さない。
-                    for (let rib = -2; rib <= 2; rib++) {
-                        const a = rib / 2 * 0.68;
-                        const endX = Math.sin(a) * shellRadius * 0.82;
-                        const endZ = Math.cos(a) * shellDepth * 0.80;
+                    // 成長筋は少数・極細にし、トゲや歯のような印象を避ける。
+                    for (let rib = -1; rib <= 1; rib++) {
+                        const a = rib * 0.48;
+                        const endX = Math.sin(a) * shellRadius * 0.78;
+                        const endZ = Math.cos(a) * shellDepth * 0.76;
                         const ribCurve = new THREE.QuadraticBezierCurve3(
-                            new THREE.Vector3(0, dome * 0.91, 0),
-                            new THREE.Vector3(endX * 0.48, dome * 0.88, endZ * 0.48),
-                            new THREE.Vector3(endX, dome * 0.24, endZ)
+                            new THREE.Vector3(0, dome * 0.84, 0),
+                            new THREE.Vector3(endX * 0.48, dome * 0.80, endZ * 0.48),
+                            new THREE.Vector3(endX, dome * 0.22, endZ)
                         );
                         shell.add(new THREE.Mesh(
-                            new THREE.TubeGeometry(ribCurve, 14, size * 0.004, 4, false),
+                            new THREE.TubeGeometry(ribCurve, 12, size * 0.0022, 4, false),
                             creatureMats.shellLight
                         ));
                     }
