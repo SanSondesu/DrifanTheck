@@ -1041,13 +1041,9 @@
                     const shellDepth = size * 0.82;
                     const dome = size * 0.34;
                     const valveGeometry = new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2);
-                    const upperMaterial = new THREE.MeshStandardMaterial({
-                        color: shellTone.color, roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
-                    });
-                    const lowerMaterial = new THREE.MeshStandardMaterial({
-                        color: shellMat[(i + 1) % shellMat.length].color,
-                        roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide
-                    });
+                    // 既存の貝殻材質を共有し、個体ごとのマテリアル増加を避ける。
+                    const upperMaterial = shellTone;
+                    const lowerMaterial = shellMat[(i + 1) % shellMat.length];
                     const upper = new THREE.Mesh(valveGeometry, upperMaterial);
                     upper.scale.set(shellRadius, dome, shellDepth);
                     upper.position.y = size * 0.025;
@@ -1080,7 +1076,6 @@
                             creatureMats.shellLight
                         ));
                     }
-                    valveGeometry.dispose();
                 }
                 shell.position.set(p[0], p[1], p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
