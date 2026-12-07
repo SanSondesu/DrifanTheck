@@ -625,17 +625,17 @@
                         const ankle = [side * 0.28, -0.082, 0.115];
                         const toe = [side * 0.34, -0.125, 0.17];
                         makeLimbSegment(leg, [0, 0, 0], knee, 0.046, 0.034, creatureMats.crabDark);
-                        const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), creatureMats.leg);
+                        const kneeJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
                         kneeJoint.scale.set(0.036, 0.032, 0.038);
                         kneeJoint.position.set(knee[0], knee[1], knee[2]);
                         leg.add(kneeJoint);
                         makeLimbSegment(leg, knee, ankle, 0.033, 0.021, creatureMats.leg);
-                        const ankleJoint = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), creatureMats.leg);
+                        const ankleJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
                         ankleJoint.scale.set(0.025, 0.022, 0.026);
                         ankleJoint.position.set(ankle[0], ankle[1], ankle[2]);
                         leg.add(ankleJoint);
                         makeLimbSegment(leg, ankle, toe, 0.020, 0.006, creatureMats.leg);
-                        const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), creatureMats.leg);
+                        const foot = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
                         foot.scale.set(0.016, 0.013, 0.034);
                         foot.position.set(toe[0] + side * 0.01, toe[1] - 0.004, toe[2] + 0.012);
                         leg.add(foot);
@@ -680,17 +680,17 @@
                         const toe = [side * 0.43, -0.105, foreAft * 0.125];
                         // 胴側は少し太く、外側へ向かって自然に細くなる。関節は節の境目を隠す程度に丸める。
                         makeLimbSegment(leg, [0, 0, 0], knee, 0.052, 0.038, creatureMats.crabDark);
-                        const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), creatureMats.leg);
+                        const kneeJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
                         kneeJoint.scale.set(0.043, 0.038, 0.046);
                         kneeJoint.position.set(knee[0], knee[1], knee[2]);
                         leg.add(kneeJoint);
                         makeLimbSegment(leg, knee, ankle, 0.037, 0.023, creatureMats.leg);
-                        const ankleJoint = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), creatureMats.leg);
+                        const ankleJoint = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
                         ankleJoint.scale.set(0.029, 0.026, 0.031);
                         ankleJoint.position.set(ankle[0], ankle[1], ankle[2]);
                         leg.add(ankleJoint);
                         makeLimbSegment(leg, ankle, toe, 0.023, 0.007, creatureMats.leg);
-                        const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), creatureMats.leg);
+                        const foot = new THREE.Mesh(smallSphereGeo, creatureMats.leg);
                         foot.scale.set(0.018, 0.014, 0.043);
                         foot.position.set(toe[0] + side * 0.012, toe[1] - 0.006, toe[2] + foreAft * 0.018);
                         foot.rotation.y = side * -0.18;
@@ -1007,6 +1007,8 @@
                 return geometry;
             };
             const shellRibMaterial = creatureMats.shellLight;
+            // 二枚貝の上下殻は共通形状を使い、個体数に比例したGeometry増加を防ぐ。
+            const bivalveValveGeometry = new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2);
             for (let i = 0; i < 210; i++) {
                 const shell = new THREE.Group();
                 const p = i < 48 ? randomNonLivingFloorPoint(2.1, 'rockside', i) : randomNonLivingFloorPoint();
@@ -1040,7 +1042,7 @@
                     const shellRadius = size * 1.02;
                     const shellDepth = size * 0.82;
                     const dome = size * 0.34;
-                    const valveGeometry = new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+                    const valveGeometry = bivalveValveGeometry;
                     // 既存の貝殻材質を共有し、個体ごとのマテリアル増加を避ける。
                     const upperMaterial = shellTone;
                     const lowerMaterial = shellMat[(i + 1) % shellMat.length];
