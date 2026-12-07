@@ -191,8 +191,8 @@
                             vec2 fineLocal = worldXZ / 6.2;
                             vec2 fineBaseCell = floor(fineLocal);
                             float fineResult = 0.0;
-                            for (int fy = -2; fy <= 2; fy++) {
-                                for (int fx = -2; fx <= 2; fx++) {
+                            for (int fy = -1; fy <= 1; fy++) {
+                                for (int fx = -1; fx <= 1; fx++) {
                                     vec2 fineCell = fineBaseCell + vec2(float(fx), float(fy));
                                     float fh1 = causticHash(fineCell + 73.1);
                                     float fh2 = causticHash(fineCell + 91.7);
@@ -677,7 +677,7 @@
                     for (let i = 0; i < 4; i++) {
                         const leg = new THREE.Group();
                         const foreAft = i - 1.5;
-                        leg.position.set(side * 0.49, 0.145, -0.31 + i * 0.205);
+                        leg.position.set(side * 0.62, 0.115, -0.31 + i * 0.205);
                         const knee = [side * 0.18, -0.005, foreAft * 0.050];
                         const ankle = [side * 0.34, -0.048, foreAft * 0.092];
                         const toe = [side * 0.45, -0.088, foreAft * 0.128];
