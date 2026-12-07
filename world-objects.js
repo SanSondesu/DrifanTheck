@@ -239,7 +239,7 @@
                     diffuseColor.rgb += vec3(0.075, 0.078, 0.068) * caustic;`
                 );
             };
-            sandMaterial.customProgramCacheKey = () => 'drifantheck-fine-small-caustics-rockside-v5';
+            sandMaterial.customProgramCacheKey = () => 'drifantheck-fine-small-caustics-rockside-v6';
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
