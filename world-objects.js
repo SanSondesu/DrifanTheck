@@ -180,6 +180,53 @@
                                 result = max(result, shape * (0.55 + h3 * 0.25));
                             }
                         }
+
+                        // 岩の近傍には小さな輪郭光を追加。既存の広域模様は保ち、
+                        // 岩の足元から周囲へ自然に密度がつながるよう、距離で穏やかに減衰させる。
+                        float rockDistance = length(worldXZ);
+                        float nearRockFade = 1.0 - smoothstep(30.0, 52.0, rockDistance);
+                        if (nearRockFade > 0.001) {
+                            vec2 fineLocal = worldXZ / 11.5;
+                            vec2 fineBaseCell = floor(fineLocal);
+                            float fineResult = 0.0;
+                            for (int fy = -1; fy <= 1; fy++) {
+                                for (int fx = -1; fx <= 1; fx++) {
+                                    vec2 fineCell = fineBaseCell + vec2(float(fx), float(fy));
+                                    float fh1 = causticHash(fineCell + 73.1);
+                                    float fh2 = causticHash(fineCell + 91.7);
+                                    float fh3 = causticHash(fineCell + 117.3);
+                                    vec2 fineOffset = vec2(0.30 + fh1 * 0.40, 0.30 + fh2 * 0.40);
+                                    vec2 fineCenter = (fineCell + fineOffset) * 11.5;
+                                    float finePhase = fh3 * 6.2831853;
+                                    fineCenter += vec2(
+                                        sin(time * 0.38 + finePhase),
+                                        cos(time * 0.31 + finePhase * 1.4)
+                                    ) * (0.12 + fh2 * 0.22);
+                                    float fineAngle = fh2 * 3.1415926 + sin(time * 0.22 + finePhase) * 0.045;
+                                    float fc = cos(fineAngle), fs = sin(fineAngle);
+                                    vec2 fp = mat2(fc, -fs, fs, fc) * (worldXZ - fineCenter);
+                                    float fineSize = mix(0.95, 3.0, fh2);
+                                    float fineEllipseAngle = fineAngle + (fh1 - 0.5) * 0.28;
+                                    float fec = cos(fineEllipseAngle), fes = sin(fineEllipseAngle);
+                                    vec2 fep = mat2(fec, -fes, fes, fec) * fp;
+                                    vec2 fer = vec2(fineSize * (0.78 + fh3 * 0.28), fineSize * (0.62 + fh2 * 0.20));
+                                    float fed = length(fep / fer) - 1.0;
+                                    float fel = causticOutline(fed, 0.022);
+                                    float fineShape = fel;
+                                    if (fh1 >= 0.34 && fh1 < 0.68) {
+                                        vec2 fsp = mat2(fc, -fs, fs, fc) * (fp - vec2(fineSize * 0.18, -fineSize * 0.14));
+                                        float fsd = causticRoundBox(fsp / (fineSize * 0.72), vec2(0.82), 0.16);
+                                        fineShape = max(fel, causticOutline(fsd, 0.020));
+                                    } else if (fh1 >= 0.68) {
+                                        vec2 ftp = mat2(fc, -fs, fs, fc) * (fp - vec2(-fineSize * 0.14, fineSize * 0.16));
+                                        float ftd = causticTriangle(ftp / (fineSize * 0.78), 1.0);
+                                        fineShape = max(fel, causticOutline(ftd, 0.022));
+                                    }
+                                    fineResult = max(fineResult, fineShape * (0.42 + fh3 * 0.20));
+                                }
+                            }
+                            result = max(result, fineResult * nearRockFade);
+                        }
                         return result;
                     }`
                 ).replace(
@@ -192,7 +239,7 @@
                     diffuseColor.rgb += vec3(0.075, 0.078, 0.068) * caustic;`
                 );
             };
-            sandMaterial.customProgramCacheKey = () => 'drifantheck-fine-small-caustics-v4';
+            sandMaterial.customProgramCacheKey = () => 'drifantheck-fine-small-caustics-rockside-v5';
             seabed = new THREE.Mesh(sandGeometry, sandMaterial);
             seabed.name = 'DrifanTheck-Seabed';
             seabed.rotation.x = -Math.PI / 2;
@@ -607,18 +654,27 @@
                 }
 
                 const legs = [];
-                // 真のカニの歩脚は左右4対。各脚は太い基部から細い先端へ分節する。
+                // 左右4対の歩脚。前後へ扇状に広げ、膝と足首をずらして自然な歩脚の輪郭を作る。
                 for (const side of [-1, 1]) {
                     for (let i = 0; i < 4; i++) {
                         const leg = new THREE.Group();
-                        const z = -0.12 + i * 0.16;
-                        leg.position.set(side * 0.57, 0.17, z);
-                        const spread = 0.23 + (i * 0.025);
-                        // 付け根・太い腿節・細い先端の3段階を見せ、脚の節を読み取りやすくする。
-                        makeLimbSegment(leg, [0, 0, 0], [side * spread * 0.52, -0.015, 0.015], 0.052, 0.043, creatureMats.crabDark);
-                        makeLimbSegment(leg, [side * spread * 0.52, -0.015, 0.015], [side * spread, -0.055, 0.055], 0.043, 0.027, creatureMats.leg);
-                        makeLimbSegment(leg, [side * spread, -0.055, 0.055], [side * (spread + 0.25), -0.145, 0.13], 0.027, 0.006, creatureMats.leg);
-                        // 関節球を外して、節のつながりを滑らかに見せる。
+                        const foreAft = i - 1.5;
+                        leg.position.set(side * 0.49, 0.16, -0.24 + i * 0.16);
+                        const knee = [side * 0.25, -0.025, foreAft * 0.045];
+                        const ankle = [side * 0.43, -0.085, foreAft * 0.085];
+                        const toe = [side * 0.51, -0.145, foreAft * 0.12];
+                        // 太い基節から細い先端へ。各関節は小さく丸め、棒が一直線に並ぶ印象を避ける。
+                        makeLimbSegment(leg, [0, 0, 0], knee, 0.046, 0.034, creatureMats.crabDark);
+                        const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), creatureMats.leg);
+                        kneeJoint.scale.set(0.039, 0.034, 0.041);
+                        kneeJoint.position.set(knee[0], knee[1], knee[2]);
+                        leg.add(kneeJoint);
+                        makeLimbSegment(leg, knee, ankle, 0.033, 0.020, creatureMats.leg);
+                        const ankleJoint = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), creatureMats.leg);
+                        ankleJoint.scale.set(0.024, 0.022, 0.026);
+                        ankleJoint.position.set(ankle[0], ankle[1], ankle[2]);
+                        leg.add(ankleJoint);
+                        makeLimbSegment(leg, ankle, toe, 0.020, 0.0045, creatureMats.leg);
                         g.add(leg);
                         legs.push(leg);
                     }
@@ -963,52 +1019,57 @@
                     const shellRadius = size * 1.12;
                     const shellDepth = size * 0.92;
                     const dome = size * 0.42;
+                    const valveMaterial = new THREE.MeshStandardMaterial({
+                        color: shellTone.color, roughness: 0.9, side: THREE.DoubleSide
+                    });
+                    // 二枚の殻を閉じ気味に合わせる。暗い「口」のような内側パーツは作らず、
+                    // 上下の丸い外殻と細い合わせ目だけで、穏やかな二枚貝の姿にする。
                     const upper = new THREE.Mesh(
-                        createFanShellGeometry(shellRadius, shellDepth, dome),
-                        new THREE.MeshStandardMaterial({ color: shellTone.color, roughness: 0.88, side: THREE.DoubleSide })
+                        createFanShellGeometry(shellRadius, shellDepth, dome * 0.78),
+                        valveMaterial
                     );
-                    upper.position.y = size * 0.11;
+                    upper.position.y = size * 0.025;
                     shell.add(upper);
+                    const lower = new THREE.Mesh(
+                        createFanShellGeometry(shellRadius * 0.94, shellDepth * 0.92, dome * 0.62),
+                        valveMaterial
+                    );
+                    lower.scale.y = -0.72;
+                    lower.position.set(0, -size * 0.018, size * 0.012);
+                    shell.add(lower);
+
                     const rimPoints = [];
                     for (let step = 0; step <= 28; step++) {
                         const a = -1.12 + step / 28 * 2.24;
                         rimPoints.push(new THREE.Vector3(
-                            Math.sin(a) * shellRadius,
-                            size * 0.12 + dome * (0.92 - Math.abs(a) / 1.12 * 0.20),
-                            -shellDepth * 0.42 + Math.cos(a) * shellDepth
+                            Math.sin(a) * shellRadius * 0.985,
+                            size * 0.025 + dome * 0.72 * (0.92 - Math.abs(a) / 1.12 * 0.20),
+                            -shellDepth * 0.42 + Math.cos(a) * shellDepth * 0.985
                         ));
                     }
                     shell.add(new THREE.Mesh(
-                        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 36, size * 0.045, 6, false),
-                        creatureMats.shellDark
+                        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 36, size * 0.018, 5, false),
+                        creatureMats.shellLight
                     ));
-                    // 放射状の成長肋は殻面のカーブに沿わせる。太くしすぎず、陰影で読める太さに。
-                    for (let rib = -5; rib <= 5; rib++) {
-                        const a = rib / 5 * 0.94;
-                        const endX = Math.sin(a) * shellRadius * 0.96;
-                        const endZ = -shellDepth * 0.42 + Math.cos(a) * shellDepth * 0.96;
-                        const endY = size * 0.11 + dome * (0.92 - Math.abs(a) / 1.12 * 0.20);
+                    // 成長筋は細く少数に。鋭いトゲや歯のように見えない柔らかな隆起にする。
+                    for (let rib = -3; rib <= 3; rib++) {
+                        const a = rib / 3 * 0.88;
+                        const endX = Math.sin(a) * shellRadius * 0.94;
+                        const endZ = -shellDepth * 0.42 + Math.cos(a) * shellDepth * 0.94;
+                        const endY = size * 0.025 + dome * 0.72 * (0.92 - Math.abs(a) / 1.12 * 0.20);
                         const ribCurve = new THREE.QuadraticBezierCurve3(
-                            new THREE.Vector3(0, size * 0.13, -shellDepth * 0.42),
-                            new THREE.Vector3(endX * 0.48, size * 0.11 + dome * 0.60, endZ * 0.54),
-                            new THREE.Vector3(endX, endY + size * 0.018, endZ)
+                            new THREE.Vector3(0, size * 0.035, -shellDepth * 0.42),
+                            new THREE.Vector3(endX * 0.48, size * 0.025 + dome * 0.42, endZ * 0.54),
+                            new THREE.Vector3(endX, endY + size * 0.008, endZ)
                         );
                         shell.add(new THREE.Mesh(
-                            new THREE.TubeGeometry(ribCurve, 12, size * 0.014, 5, false),
+                            new THREE.TubeGeometry(ribCurve, 12, size * 0.0065, 4, false),
                             shellRibMaterial
                         ));
                     }
-                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.095, 10, 7), creatureMats.shellDark);
-                    hinge.position.set(0, size * 0.16, -shellDepth * 0.43);
+                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.055, 10, 7), creatureMats.shellLight);
+                    hinge.position.set(0, size * 0.018, -shellDepth * 0.43);
                     shell.add(hinge);
-                    // 殻の内側が少し見える暗い縁を付け、外殻との厚みを明確にする。
-                    const inner = new THREE.Mesh(
-                        createFanShellGeometry(shellRadius * 0.82, shellDepth * 0.78, dome * 0.52),
-                        new THREE.MeshStandardMaterial({ color: 0x78665b, roughness: 0.94, side: THREE.DoubleSide })
-                    );
-                    inner.position.set(0, size * 0.035, size * 0.015);
-                    inner.scale.set(0.92, 0.42, 0.92);
-                    shell.add(inner);
                 }
                 shell.position.set(p[0], p[1], p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
