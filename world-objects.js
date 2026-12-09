@@ -859,16 +859,14 @@
                 return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius * 0.72 };
             });
             let nearRockCreatureIndex = 0;
-            function randomCreatureFloorPoint(name, nearRock = false) {
+            function randomCreatureFloorPoint(name, nearRock = false, bodyRadius = 0.8) {
                 let x = 0, z = 0, valid = false;
-                for (let attempt = 0; attempt < 96; attempt++) {
+                for (let attempt = 0; attempt < 120; attempt++) {
                     if (nearRock) {
-                        // 初期カメラ側にカニ・ヤドカリの居場所を確実に作る。
-                        // 4個体は異なる角度へ置き、岩の裏側だけに偏ることを防ぐ。
-                        // 4個体を岩の手前側の異なる方位へ。輪郭から近い距離を個体ごとに少し変える。
+                        // 個体ごとの体格ぶん岩から離し、初期カメラ側の4枠へ配置。
                         const slots = [-1.12, -0.38, 0.38, 1.12];
                         const angle = slots[nearRockCreatureIndex % slots.length] + (Math.random() - 0.5) * 0.16;
-                        const point = rocksidePoint(angle, 1.05, 3.65);
+                        const point = rocksidePoint(angle, bodyRadius + 0.38, bodyRadius + 3.4);
                         x = point[0];
                         z = point[2];
                     } else {
@@ -887,13 +885,11 @@
                     }
                     const rockDx = x - (rock ? rock.position.x : 0);
                     const rockDz = z - (rock ? rock.position.z : 0);
-                    if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + 0.9) continue;
-                    // 岩の近接枠では生き物同士を離しすぎず、周辺に確保した個体が
-                    // 予約範囲の重なりで配置失敗しないよう必要最小限の間隔にする。
-                    const separation = nearRock ? 2.0 : 2.45;
+                    if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + bodyRadius + 0.34) continue;
+                    // 自分と既存個体の体半径を合算して、生成時点から貫通を防止。
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
-                        return dx * dx + dz * dz > (separation + point.radius * 0.68) ** 2;
+                        return dx * dx + dz * dz > (bodyRadius + point.radius + 0.28) ** 2;
                     });
                     if (valid) break;
                 }
@@ -903,9 +899,6 @@
             function placeCreature(group, name, nearRock = false, sizeMultiplier = 1) {
                 // 既存の最大サイズはそのままにし、追加個体だけを小型化できる。
                 group.scale.multiplyScalar(sizeMultiplier);
-                const p = randomCreatureFloorPoint(name, nearRock);
-                group.position.set(p[0], p[1], p[2]);
-
                 const motionKind = name.includes('Goby') ? 'fish'
                     : name.includes('Starfish') ? 'starfish'
                     : name.includes('Hermit') ? 'hermit' : 'crab';
@@ -913,6 +906,8 @@
                 const bodyRadius = (motionKind === 'fish' ? 0.42
                     : motionKind === 'starfish' ? 0.38
                     : motionKind === 'hermit' ? 0.78 : 0.82) * scale;
+                const p = randomCreatureFloorPoint(name, nearRock, bodyRadius);
+                group.position.set(p[0], p[1], p[2]);
 
                 reservedCreaturePositions.push({ x: p[0], z: p[2], radius: bodyRadius });
                 group.name = name;
@@ -945,6 +940,7 @@
                 scene.add(group);
                 seabedAnimatedObjects.push(group);
             }
+
             // 個体数は控えめ。個体ごとに大きさ・向き・場所を変える。
             // のぞいた直後に4種類を見つけられるよう、代表個体だけ初期視点の近くへ。
             // 追加のハゼは広い砂地の別の場所に自然に散らす。
@@ -999,7 +995,7 @@
                         : i % 4 === 0 ? 0.28 + Math.random() * 0.34
                         : 0.14 + Math.random() * 0.26;
                     // 石の最大寸法と生き物の体格を考慮し、初期配置でも生き物と重ならない余白を取る。
-                    const p = i < 150 ? randomNonLivingFloorPoint(2.8, 'rockside', i) : randomNonLivingFloorPoint(2.8);
+                    const p = i < 150 ? randomNonLivingFloorPoint(3.2, 'rockside', i) : randomNonLivingFloorPoint(3.2);
                     const sx = 0.72 + Math.random() * 0.82;
                     const sz = 0.68 + Math.random() * 0.86;
                     const sy = 0.52 + Math.random() * 0.72;
