@@ -850,7 +850,7 @@ function updateUnderwaterLightRays(time) {
             const time = now * 0.001;
             const nowMs = now;
             updateUnderwaterLightRays(time);
-            if (typeof updateSeabedMotion === 'function') updateSeabedMotion(time);
+            if (typeof updateSeabedMotion === 'function') updateSeabedMotion(time, deltaSeconds);
             const currentWaterLevel = water ? water.position.y : 0;
             const waterLevelDelta = currentWaterLevel - lastKnownWaterLevel;
             lastKnownWaterLevel = currentWaterLevel;
