@@ -925,13 +925,22 @@
                 group.userData.wanderHeading = group.rotation.y;
                 group.userData.velocityX = 0;
                 group.userData.velocityZ = 0;
+                // 混雑時に急旋回を誘発しないよう、移動速度もわずかに抑える。
                 group.userData.moveSpeed = motionKind === 'fish'
-                    ? 0.78 + Math.random() * 0.42
-                    : motionKind === 'crab' ? 0.38 + Math.random() * 0.30
-                    : motionKind === 'hermit' ? 0.24 + Math.random() * 0.20
-                    : 0.035 + Math.random() * 0.035;
-                group.userData.turnRate = motionKind === 'fish' ? 2.2
-                    : motionKind === 'starfish' ? 0.35 : 1.25;
+                    ? (0.78 + Math.random() * 0.42) * 0.88
+                    : motionKind === 'crab' ? (0.38 + Math.random() * 0.30) * 0.84
+                    : motionKind === 'hermit' ? (0.24 + Math.random() * 0.20) * 0.84
+                    : (0.035 + Math.random() * 0.035) * 0.82;
+                // 旋回は全体に穏やかにし、旋回中も個体ごとに速度を変化させる。
+                group.userData.turnRate = motionKind === 'fish' ? 1.42
+                    : motionKind === 'starfish' ? 0.22
+                    : motionKind === 'hermit' ? 0.66 : 0.82;
+                group.userData.turnRateBase = group.userData.turnRate;
+                group.userData.turnRateCurrent = group.userData.turnRate * (0.82 + Math.random() * 0.30);
+                group.userData.turnRateTarget = group.userData.turnRateCurrent;
+                group.userData.nextTurnRateChange = Math.random() * 1.1;
+                group.userData.escapeUntil = 0;
+                group.userData.escapeHeading = group.rotation.y;
                 group.userData.wanderRadius = motionKind === 'fish' ? 16 + Math.random() * 10
                     : motionKind === 'crab' ? 7 + Math.random() * 5
                     : motionKind === 'hermit' ? 5 + Math.random() * 4 : 2.0;
@@ -1010,7 +1019,11 @@
                         const cellZ = Math.floor(p[2] / cellSize);
                         const key = cellX + ',' + cellZ;
                         if (!physics.staticGrid.has(key)) physics.staticGrid.set(key, []);
-                        physics.staticGrid.get(key).push({ x: p[0], z: p[2], radius: obstacleRadius });
+                        // 小石・中石は乗り越え可能。特大石だけを硬い障害物にする。
+                        physics.staticGrid.get(key).push({
+                            x: p[0], z: p[2], radius: obstacleRadius,
+                            blocking: obstacleRadius >= 1.28
+                        });
                         physics.obstacleCount++;
                     }
                     dummy.position.set(p[0], p[1] - 0.035 + size * sy * 0.75, p[2]);
@@ -1507,8 +1520,9 @@
                     }
                 }
 
-                // 小石は近傍セルのものだけ確認。近づくほど回避方向への力を強める。
+                // 特大石だけを回避対象にする。小石・中石は上を通過できる。
                 for (const obstacle of obstacles) {
+                    if (!obstacle.blocking) continue;
                     const dx = object.position.x - obstacle.x;
                     const dz = object.position.z - obstacle.z;
                     const distance = Math.hypot(dx, dz) || 0.001;
@@ -1545,10 +1559,18 @@
                         : 0.7 + Math.random() * 1.8);
                 }
                 if (time >= data.nextWanderChange) {
-                    const turnAmount = kind === 'fish' ? 1.45 : kind === 'starfish' ? 0.75 : 1.20;
+                    const turnAmount = kind === 'fish' ? 0.92 : kind === 'starfish' ? 0.42 : 0.72;
                     data.wanderHeading += (Math.random() - 0.5) * turnAmount * 2;
-                    data.nextWanderChange = time + 1.4 + Math.random() * (kind === 'fish' ? 3.0 : 4.0);
+                    data.nextWanderChange = time + 2.2 + Math.random() * (kind === 'fish' ? 4.0 : 5.0);
                 }
+
+                // 一回の旋回中にも速度を少しずつ変える。急な加減速は避ける。
+                if (time >= data.nextTurnRateChange) {
+                    data.turnRateTarget = data.turnRateBase * (0.68 + Math.random() * 0.58);
+                    data.nextTurnRateChange = time + 0.65 + Math.random() * 1.45;
+                }
+                data.turnRateCurrent += (data.turnRateTarget - data.turnRateCurrent)
+                    * (1 - Math.exp(-dt * 1.25));
 
                 // 生息範囲から離れすぎたら、自然に元の場所へ戻る方向へ舵を切る。
                 const homeDX = data.baseX - object.position.x;
@@ -1563,13 +1585,18 @@
                 const currentForwardZ = -Math.cos(data.wanderHeading);
                 let desiredX = currentForwardX + avoidX;
                 let desiredZ = currentForwardZ + avoidZ;
+                // 行き詰まった直後は選んだ脱出方向を一定時間保ち、左右への反転を防ぐ。
+                if (time < data.escapeUntil) {
+                    desiredX = -Math.sin(data.escapeHeading) * 1.55 + avoidX * 0.24;
+                    desiredZ = -Math.cos(data.escapeHeading) * 1.55 + avoidZ * 0.24;
+                }
                 const desiredLength = Math.hypot(desiredX, desiredZ);
                 if (desiredLength > 0.001) {
                     desiredX /= desiredLength;
                     desiredZ /= desiredLength;
                     const targetYaw = Math.atan2(-desiredX, -desiredZ);
-                    object.rotation.y = smoothTurn(object.rotation.y, targetYaw, data.turnRate * dt);
-                    data.wanderHeading = smoothTurn(data.wanderHeading, targetYaw, data.turnRate * dt * 0.45);
+                    object.rotation.y = smoothTurn(object.rotation.y, targetYaw, data.turnRateCurrent * dt);
+                    data.wanderHeading = smoothTurn(data.wanderHeading, targetYaw, data.turnRateCurrent * dt * 0.38);
                 }
 
                 const moving = data.isMoving ? 1 : 0;
@@ -1595,7 +1622,7 @@
                 }
                 if (!blocked && staticGrid) {
                     const near = nearbyStaticObstacles(nextX, nextZ);
-                    blocked = near.some(obstacle =>
+                    blocked = near.some(obstacle => obstacle.blocking &&
                         Math.hypot(nextX - obstacle.x, nextZ - obstacle.z) < radius + obstacle.radius + 0.24
                     );
                 }
@@ -1611,10 +1638,18 @@
                 }
 
                 if (blocked) {
-                    data.velocityX *= 0.12;
-                    data.velocityZ *= 0.12;
-                    data.wanderHeading += (Math.random() < 0.5 ? -1 : 1) * (0.65 + Math.random() * 0.65);
-                    data.nextWanderChange = time + 0.7 + Math.random() * 0.8;
+                    data.velocityX *= 0.18;
+                    data.velocityZ *= 0.18;
+                    // 衝突フレームごとに乱数で向きを変えず、脱出方向を一度だけ決めて維持する。
+                    if (time >= data.escapeUntil) {
+                        const side = Math.sin(data.motionPhase + time * 0.17) >= 0 ? 1 : -1;
+                        const turn = side * (1.05 + Math.random() * 0.38);
+                        data.escapeHeading = object.rotation.y + turn;
+                        data.escapeUntil = time + 1.35 + Math.random() * 0.85;
+                        data.wanderHeading = data.escapeHeading;
+                    }
+                    data.isMoving = true;
+                    data.nextWanderChange = Math.max(data.nextWanderChange, time + 1.6);
                     nextX = object.position.x;
                     nextZ = object.position.z;
                 }
@@ -1624,15 +1659,30 @@
                 const groundY = seabed && seabed.userData && typeof seabed.userData.heightAt === 'function'
                     ? seabed.userData.heightAt(nextX, nextZ) : data.baseY;
 
+                // 小石・中石の上では、地面との距離に応じて少しだけ持ち上げて通過する。
+                // 特大石は blocking 扱いなので、この乗り越え処理の対象外。
+                let stepLift = 0;
+                for (const obstacle of obstacles) {
+                    if (obstacle.blocking) continue;
+                    const d = Math.hypot(nextX - obstacle.x, nextZ - obstacle.z);
+                    const reach = radius + obstacle.radius + 0.16;
+                    if (d < reach) {
+                        const proximity = THREE.MathUtils.clamp((reach - d) / 0.48, 0, 1);
+                        const lift = Math.min(0.22, 0.055 + obstacle.radius * 0.10) * proximity;
+                        stepLift = Math.max(stepLift, lift);
+                    }
+                }
+
                 if (kind === 'fish') {
-                    object.position.y = groundY + 0.12 + Math.sin(time * 2.0 + phase) * 0.075;
+                    object.position.y = groundY + 0.12 + stepLift + Math.sin(time * 2.0 + phase) * 0.075;
                     object.rotation.z = Math.sin(time * 1.4 + phase) * 0.035;
                     (data.finMeshes || []).forEach((fin, index) => {
                         fin.rotation.y = Math.sin(time * 7.0 + phase + index * 0.8) * 0.22;
                         fin.rotation.z = Math.cos(time * 6.0 + phase + index * 0.6) * 0.11;
                     });
                 } else if (kind === 'crab' || kind === 'hermit') {
-                    object.position.y = groundY + Math.abs(Math.sin(time * 7.5 + phase)) * Math.min(0.025, Math.hypot(data.velocityX, data.velocityZ) * 0.035);
+                    object.position.y = groundY + stepLift
+                        + Math.abs(Math.sin(time * 7.5 + phase)) * Math.min(0.025, Math.hypot(data.velocityX, data.velocityZ) * 0.035);
                     const travelSpeed = Math.hypot(data.velocityX, data.velocityZ);
                     const gaitStrength = THREE.MathUtils.clamp(
                         travelSpeed / Math.max(0.08, data.moveSpeed * 0.48), 0.10, 1
@@ -1650,7 +1700,7 @@
                         limb.rotation.x = baseX + Math.cos(time * gaitSpeed + pairPhase) * 0.075 * gaitStrength;
                     });
                 } else if (kind === 'starfish') {
-                    object.position.y = groundY + 0.012;
+                    object.position.y = groundY + stepLift + 0.012;
                     object.rotation.z = Math.sin(time * 0.45 + phase) * 0.018;
                 }
             }
