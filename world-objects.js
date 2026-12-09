@@ -4,6 +4,14 @@
         // 通常時は水面に隠れ、将来の「のぞく」機能で見せられるよう独立したMeshにする。
         function createSeabed() {
             seabedAnimatedObjects = [];
+            // 動く生き物が岩・石を避けるための静的障害物インデックス。
+            // 8-unit spatial cells avoid testing all 1,200 pebbles every frame.
+            window.DrifanSeabedPhysics = {
+                cellSize: 8,
+                staticGrid: new Map(),
+                rock: null,
+                obstacleCount: 0
+            };
             // 広い砂底を一枚の連続した面として見せる、低コントラストの滑らかな砂模様。
             // タイル反復や粒状ノイズを避け、周期が一致する緩やかな濃淡だけを重ねる。
             const canvas = document.createElement('canvas');
@@ -388,6 +396,14 @@
                 const mix = t - Math.floor(t);
                 return rockFootprint[i0] * (1 - mix) + rockFootprint[(i0 + 1) % rockFootprintBins] * mix;
             };
+            const physicsIndex = window.DrifanSeabedPhysics;
+            if (physicsIndex) {
+                physicsIndex.rock = {
+                    x: rock ? rock.position.x : 0,
+                    z: rock ? rock.position.z : 0,
+                    radius: Math.max(...rockFootprint) + 0.72
+                };
+            }
             const rocksidePoint = (angle, extraMin = 0.9, extraMax = 6.2) => {
                 const gap = extraMin + Math.random() * (extraMax - extraMin);
                 // 初期化順の変更や部分的な再生成で岩がまだ無い場合も例外にせず、
@@ -874,23 +890,31 @@
                     if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + 0.9) continue;
                     // 岩の近接枠では生き物同士を離しすぎず、周辺に確保した個体が
                     // 予約範囲の重なりで配置失敗しないよう必要最小限の間隔にする。
-                    const separation = nearRock ? 1.65 : 10.5;
+                    const separation = nearRock ? 1.35 : 2.15;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
-                        return dx * dx + dz * dz > (separation + point.radius * (nearRock ? 0.22 : 0.45)) ** 2;
+                        return dx * dx + dz * dz > (separation + point.radius * 0.55) ** 2;
                     });
                     if (valid) break;
                 }
                 if (nearRock) nearRockCreatureIndex++;
                 return [x, sandSurfaceYAt(x, z), z];
             }
-            function placeCreature(group, name, nearRock = false) {
+            function placeCreature(group, name, nearRock = false, sizeMultiplier = 1) {
+                // 既存の最大サイズはそのままにし、追加個体だけを小型化できる。
+                group.scale.multiplyScalar(sizeMultiplier);
                 const p = randomCreatureFloorPoint(name, nearRock);
                 group.position.set(p[0], p[1], p[2]);
-                reservedCreaturePositions.push({
-                    x: p[0], z: p[2],
-                    radius: name.includes('Goby') ? 2.8 : name.includes('Starfish') ? 2.2 : 3.2
-                });
+
+                const motionKind = name.includes('Goby') ? 'fish'
+                    : name.includes('Starfish') ? 'starfish'
+                    : name.includes('Hermit') ? 'hermit' : 'crab';
+                const scale = Math.max(0.2, group.scale.x);
+                const bodyRadius = (motionKind === 'fish' ? 0.42
+                    : motionKind === 'starfish' ? 0.38
+                    : motionKind === 'hermit' ? 0.78 : 0.82) * scale;
+
+                reservedCreaturePositions.push({ x: p[0], z: p[2], radius: bodyRadius });
                 group.name = name;
                 group.userData.isSeabedLife = true;
                 group.userData.baseY = p[1];
@@ -898,7 +922,26 @@
                 group.userData.baseZ = p[2];
                 group.userData.baseRotationY = group.rotation.y;
                 group.userData.motionPhase = Math.random() * Math.PI * 2;
-                group.userData.motionKind = name.includes('Goby') ? 'fish' : name.includes('Starfish') ? 'starfish' : 'crab';
+                group.userData.motionKind = motionKind;
+                group.userData.collisionRadius = bodyRadius;
+                group.userData.heading = group.rotation.y;
+                group.userData.wanderHeading = group.rotation.y;
+                group.userData.velocityX = 0;
+                group.userData.velocityZ = 0;
+                group.userData.moveSpeed = motionKind === 'fish'
+                    ? 0.78 + Math.random() * 0.42
+                    : motionKind === 'crab' ? 0.38 + Math.random() * 0.30
+                    : motionKind === 'hermit' ? 0.24 + Math.random() * 0.20
+                    : 0.035 + Math.random() * 0.035;
+                group.userData.turnRate = motionKind === 'fish' ? 2.2
+                    : motionKind === 'starfish' ? 0.35 : 1.25;
+                group.userData.wanderRadius = motionKind === 'fish' ? 16 + Math.random() * 10
+                    : motionKind === 'crab' ? 7 + Math.random() * 5
+                    : motionKind === 'hermit' ? 5 + Math.random() * 4 : 2.0;
+                group.userData.nextWanderChange = Math.random() * 2.2;
+                group.userData.nextMoveDecision = Math.random() * 1.8;
+                group.userData.isMoving = true;
+                group.userData.gaitPhase = Math.random() * Math.PI * 2;
                 scene.add(group);
                 seabedAnimatedObjects.push(group);
             }
@@ -923,6 +966,21 @@
             placeCreature(makeGoby(), 'Seabed-Goby');
             placeCreature(makeStarfish(), 'Seabed-Starfish');
 
+            // 小型個体を追加し、同種でも大きさの違う群れにする。既存の大型個体は拡大しない。
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', false, 0.62 + Math.random() * 0.16);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', false, 0.54 + Math.random() * 0.18);
+            placeCreature(makeHermitCrab(), 'Seabed-HermitCrab', false, 0.68 + Math.random() * 0.12);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', false, 0.58 + Math.random() * 0.18);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', false, 0.66 + Math.random() * 0.14);
+            placeCreature(makeShoreCrab(), 'Seabed-ShoreCrab', false, 0.54 + Math.random() * 0.16);
+            placeCreature(makeGoby(), 'Seabed-Goby', false, 0.62 + Math.random() * 0.18);
+            placeCreature(makeGoby(), 'Seabed-Goby', false, 0.54 + Math.random() * 0.20);
+            placeCreature(makeGoby(), 'Seabed-Goby', false, 0.68 + Math.random() * 0.14);
+            placeCreature(makeGoby(), 'Seabed-Goby', false, 0.58 + Math.random() * 0.16);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', false, 0.62 + Math.random() * 0.18);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', false, 0.54 + Math.random() * 0.18);
+            placeCreature(makeStarfish(), 'Seabed-Starfish', false, 0.68 + Math.random() * 0.14);
+
             // 砂地全域に散らす石。生き物の位置を先に確保してから生成し、重なりを避ける。
             // 角張った岩片を主役にし、丸石は少数だけ混ぜる。
             {
@@ -944,6 +1002,17 @@
                     const sx = 0.72 + Math.random() * 0.82;
                     const sz = 0.68 + Math.random() * 0.86;
                     const sy = 0.52 + Math.random() * 0.72;
+                    const obstacleRadius = size * Math.max(sx, sz) * 1.45 * 0.66 + 0.08;
+                    const physics = window.DrifanSeabedPhysics;
+                    if (physics) {
+                        const cellSize = physics.cellSize;
+                        const cellX = Math.floor(p[0] / cellSize);
+                        const cellZ = Math.floor(p[2] / cellSize);
+                        const key = cellX + ',' + cellZ;
+                        if (!physics.staticGrid.has(key)) physics.staticGrid.set(key, []);
+                        physics.staticGrid.get(key).push({ x: p[0], z: p[2], radius: obstacleRadius });
+                        physics.obstacleCount++;
+                    }
                     dummy.position.set(p[0], p[1] - 0.035 + size * sy * 0.75, p[2]);
                     dummy.scale.set(size * sx * 1.45, size * sy * 1.45, size * sz * 1.45);
                     dummy.rotation.set(
@@ -1356,44 +1425,207 @@
         }
 
 
-        // 海底の生き物と海藻に、個体差のある穏やかな動きを与える。
-        function updateSeabedMotion(time) {
+        // 海底の生き物に個体ごとの遊泳・歩行AIを与える。
+        // 静的な岩・石は空間グリッドで検索し、生き物同士は現在位置を使って回避する。
+        function updateSeabedMotion(time, deltaSeconds = 1 / 60) {
             if (!seabedAnimatedObjects || !seabedAnimatedObjects.length) return;
+            const dt = Math.max(0.001, Math.min(deltaSeconds, 0.05));
+            const physics = window.DrifanSeabedPhysics || null;
+            const cellSize = physics ? physics.cellSize : 8;
+            const staticGrid = physics ? physics.staticGrid : null;
+            const living = seabedAnimatedObjects.filter(object =>
+                object && object.userData && object.userData.isSeabedLife
+            );
+
+            // 空間グリッドから、その個体の近傍にある石だけを取り出す。
+            const nearbyStaticObstacles = (x, z) => {
+                if (!staticGrid) return [];
+                const cx = Math.floor(x / cellSize);
+                const cz = Math.floor(z / cellSize);
+                const found = [];
+                for (let dz = -1; dz <= 1; dz++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const bucket = staticGrid.get((cx + dx) + ',' + (cz + dz));
+                        if (bucket) found.push(...bucket);
+                    }
+                }
+                return found;
+            };
+
+            const angleDelta = (from, to) => {
+                let delta = (to - from + Math.PI) % (Math.PI * 2);
+                if (delta < 0) delta += Math.PI * 2;
+                return delta - Math.PI;
+            };
+            const smoothTurn = (current, target, maxStep) =>
+                current + THREE.MathUtils.clamp(angleDelta(current, target), -maxStep, maxStep);
+
+            // 海藻は既存のGPUシェーダーの揺れをそのまま使用。
             for (const object of seabedAnimatedObjects) {
                 const data = object.userData || {};
-                const phase = data.motionPhase || 0;
                 if (data.seaweedInstanced) {
                     const shader = object.material && object.material.userData.seaweedShader;
                     if (shader) shader.uniforms.uSeaweedTime.value = time;
-                } else if (data.motionKind === 'fish') {
-                    // ハゼは砂面を離れ、少し泳いでから元の場所へ戻る。
-                    const swim = Math.sin(time * 0.31 + phase);
-                    object.position.x = data.baseX + swim * 0.72;
-                    object.position.z = data.baseZ + Math.cos(time * 0.24 + phase) * 0.42;
-                    object.position.y = data.baseY + 0.10 + Math.sin(time * 1.7 + phase) * 0.085;
-                    object.rotation.y = (data.baseRotationY || 0) + Math.cos(time * 0.31 + phase) * 0.16;
-                    object.rotation.z = Math.sin(time * 0.62 + phase) * 0.045;
+                }
+            }
+
+            for (const object of living) {
+                const data = object.userData;
+                const kind = data.motionKind;
+                const phase = data.motionPhase || 0;
+                const radius = data.collisionRadius || 0.7;
+                const obstacles = nearbyStaticObstacles(object.position.x, object.position.z);
+                let avoidX = 0;
+                let avoidZ = 0;
+
+                // 岩の接地範囲を円形に近似した保守的な衝突境界として扱う。
+                if (physics && physics.rock) {
+                    const dx = object.position.x - physics.rock.x;
+                    const dz = object.position.z - physics.rock.z;
+                    const distance = Math.hypot(dx, dz) || 0.001;
+                    const safeDistance = physics.rock.radius + radius + 0.38;
+                    if (distance < safeDistance + 2.8) {
+                        const strength = THREE.MathUtils.clamp((safeDistance + 2.8 - distance) / 2.8, 0, 1);
+                        avoidX += dx / distance * strength * 2.6;
+                        avoidZ += dz / distance * strength * 2.6;
+                    }
+                }
+
+                // 小石は近傍セルのものだけ確認。近づくほど回避方向への力を強める。
+                for (const obstacle of obstacles) {
+                    const dx = object.position.x - obstacle.x;
+                    const dz = object.position.z - obstacle.z;
+                    const distance = Math.hypot(dx, dz) || 0.001;
+                    const safeDistance = radius + obstacle.radius + 0.28;
+                    if (distance < safeDistance + 1.5) {
+                        const strength = THREE.MathUtils.clamp((safeDistance + 1.5 - distance) / 1.5, 0, 1);
+                        avoidX += dx / distance * strength * 2.0;
+                        avoidZ += dz / distance * strength * 2.0;
+                    }
+                }
+
+                // 他の生き物とは個体サイズを合算した距離を確保する。
+                for (const other of living) {
+                    if (other === object) continue;
+                    const otherData = other.userData || {};
+                    const dx = object.position.x - other.position.x;
+                    const dz = object.position.z - other.position.z;
+                    const distance = Math.hypot(dx, dz) || 0.001;
+                    const otherRadius = otherData.collisionRadius || 0.65;
+                    const safeDistance = radius + otherRadius + 0.34;
+                    if (distance < safeDistance + 1.7) {
+                        const strength = THREE.MathUtils.clamp((safeDistance + 1.7 - distance) / 1.7, 0, 1);
+                        avoidX += dx / distance * strength * 2.2;
+                        avoidZ += dz / distance * strength * 2.2;
+                    }
+                }
+
+                // 個体ごとに歩く・止まる・向きを変えるタイミングを変える。
+                if (time >= data.nextMoveDecision) {
+                    const movingChance = kind === 'starfish' ? 0.92 : kind === 'fish' ? 0.88 : 0.76;
+                    data.isMoving = Math.random() < movingChance;
+                    data.nextMoveDecision = time + (data.isMoving
+                        ? 2.2 + Math.random() * 3.8
+                        : 0.7 + Math.random() * 1.8);
+                }
+                if (time >= data.nextWanderChange) {
+                    const turnAmount = kind === 'fish' ? 1.45 : kind === 'starfish' ? 0.75 : 1.20;
+                    data.wanderHeading += (Math.random() - 0.5) * turnAmount * 2;
+                    data.nextWanderChange = time + 1.4 + Math.random() * (kind === 'fish' ? 3.0 : 4.0);
+                }
+
+                // 生息範囲から離れすぎたら、自然に元の場所へ戻る方向へ舵を切る。
+                const homeDX = data.baseX - object.position.x;
+                const homeDZ = data.baseZ - object.position.z;
+                const homeDistance = Math.hypot(homeDX, homeDZ);
+                if (homeDistance > data.wanderRadius) {
+                    avoidX += homeDX / Math.max(homeDistance, 0.001) * 2.4;
+                    avoidZ += homeDZ / Math.max(homeDistance, 0.001) * 2.4;
+                }
+
+                const currentForwardX = -Math.sin(data.wanderHeading);
+                const currentForwardZ = -Math.cos(data.wanderHeading);
+                let desiredX = currentForwardX + avoidX;
+                let desiredZ = currentForwardZ + avoidZ;
+                const desiredLength = Math.hypot(desiredX, desiredZ);
+                if (desiredLength > 0.001) {
+                    desiredX /= desiredLength;
+                    desiredZ /= desiredLength;
+                    const targetYaw = Math.atan2(-desiredX, -desiredZ);
+                    object.rotation.y = smoothTurn(object.rotation.y, targetYaw, data.turnRate * dt);
+                    data.wanderHeading = smoothTurn(data.wanderHeading, targetYaw, data.turnRate * dt * 0.45);
+                }
+
+                const moving = data.isMoving ? 1 : 0;
+                const speedFactor = kind === 'starfish' ? 0.35 : 1;
+                const targetVX = desiredX * data.moveSpeed * moving * speedFactor;
+                const targetVZ = desiredZ * data.moveSpeed * moving * speedFactor;
+                const acceleration = 1 - Math.exp(-dt * (kind === 'fish' ? 3.8 : 2.8));
+                data.velocityX += (targetVX - data.velocityX) * acceleration;
+                data.velocityZ += (targetVZ - data.velocityZ) * acceleration;
+
+                let nextX = object.position.x + data.velocityX * dt;
+                let nextZ = object.position.z + data.velocityZ * dt;
+
+                // 進入判定：ステアリングだけに頼らず、最後に必ず貫通を止める。
+                let blocked = false;
+                const rock = physics && physics.rock;
+                if (rock) {
+                    const d = Math.hypot(nextX - rock.x, nextZ - rock.z);
+                    if (d < rock.radius + radius + 0.30) blocked = true;
+                }
+                if (!blocked && staticGrid) {
+                    const near = nearbyStaticObstacles(nextX, nextZ);
+                    blocked = near.some(obstacle =>
+                        Math.hypot(nextX - obstacle.x, nextZ - obstacle.z) < radius + obstacle.radius + 0.24
+                    );
+                }
+                if (!blocked) {
+                    for (const other of living) {
+                        if (other === object) continue;
+                        const otherRadius = other.userData.collisionRadius || 0.65;
+                        if (Math.hypot(nextX - other.position.x, nextZ - other.position.z) < radius + otherRadius + 0.22) {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (blocked) {
+                    data.velocityX *= 0.12;
+                    data.velocityZ *= 0.12;
+                    data.wanderHeading += (Math.random() < 0.5 ? -1 : 1) * (0.65 + Math.random() * 0.65);
+                    data.nextWanderChange = time + 0.7 + Math.random() * 0.8;
+                    nextX = object.position.x;
+                    nextZ = object.position.z;
+                }
+
+                object.position.x = nextX;
+                object.position.z = nextZ;
+                const groundY = seabed && seabed.userData && typeof seabed.userData.heightAt === 'function'
+                    ? seabed.userData.heightAt(nextX, nextZ) : data.baseY;
+
+                if (kind === 'fish') {
+                    object.position.y = groundY + 0.12 + Math.sin(time * 2.0 + phase) * 0.075;
+                    object.rotation.z = Math.sin(time * 1.4 + phase) * 0.035;
                     (data.finMeshes || []).forEach((fin, index) => {
-                        fin.rotation.y = Math.sin(time * 3.2 + phase + index * 0.7) * 0.13;
-                        fin.rotation.z = Math.cos(time * 2.8 + phase + index * 0.6) * 0.07;
+                        fin.rotation.y = Math.sin(time * 7.0 + phase + index * 0.8) * 0.22;
+                        fin.rotation.z = Math.cos(time * 6.0 + phase + index * 0.6) * 0.11;
                     });
-                } else if (data.motionKind === 'crab') {
-                    // カニ類は横歩きの短い移動と停止を繰り返す。
-                    const step = Math.sin(time * 0.22 + phase);
-                    const stride = Math.sin(time * 2.8 + phase);
-                    object.position.x = data.baseX + step * 0.48;
-                    object.position.z = data.baseZ + Math.cos(time * 0.19 + phase) * 0.34;
-                    object.position.y = data.baseY + Math.max(0, stride) * 0.035;
-                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.27 + phase) * 0.13;
+                } else if (kind === 'crab' || kind === 'hermit') {
+                    object.position.y = groundY + Math.abs(Math.sin(time * 7.5 + phase)) * Math.min(0.025, Math.hypot(data.velocityX, data.velocityZ) * 0.035);
+                    const gaitSpeed = 4.0 + data.moveSpeed * 5.0;
+                    const gaitStrength = data.isMoving ? 1 : 0.12;
                     (data.limbMeshes || []).forEach((limb, index) => {
-                        const limbBase = limb.userData.baseGaitRotation || limb.rotation.z;
-                        limb.userData.baseGaitRotation = limbBase;
-                        limb.rotation.z = limbBase + Math.sin(time * 3.1 + phase + index * 0.9) * 0.10;
+                        const baseZ = limb.userData.baseGaitRotationZ || 0;
+                        const baseX = limb.userData.baseGaitRotationX || 0;
+                        const pairPhase = (index % 2 === 0 ? 0 : Math.PI) + Math.floor(index / 2) * 0.72 + data.gaitPhase;
+                        limb.rotation.z = baseZ + Math.sin(time * gaitSpeed + pairPhase) * 0.17 * gaitStrength;
+                        limb.rotation.x = baseX + Math.cos(time * gaitSpeed + pairPhase) * 0.075 * gaitStrength;
                     });
-                } else if (data.motionKind === 'starfish') {
-                    // ヒトデは移動量を小さく保ち、腕のある体全体がゆっくり向きを変える。
-                    object.position.x = data.baseX + Math.sin(time * 0.12 + phase) * 0.08;
-                    object.rotation.y = (data.baseRotationY || 0) + Math.sin(time * 0.16 + phase) * 0.035;
+                } else if (kind === 'starfish') {
+                    object.position.y = groundY + 0.012;
+                    object.rotation.z = Math.sin(time * 0.45 + phase) * 0.018;
                 }
             }
         }
