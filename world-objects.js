@@ -890,10 +890,10 @@
                     if (Math.hypot(rockDx, rockDz) < rockBoundaryAt(x, z) + 0.9) continue;
                     // 岩の近接枠では生き物同士を離しすぎず、周辺に確保した個体が
                     // 予約範囲の重なりで配置失敗しないよう必要最小限の間隔にする。
-                    const separation = nearRock ? 1.35 : 2.15;
+                    const separation = nearRock ? 2.0 : 2.45;
                     valid = reservedCreaturePositions.every(point => {
                         const dx = x - point.x, dz = z - point.z;
-                        return dx * dx + dz * dz > (separation + point.radius * 0.55) ** 2;
+                        return dx * dx + dz * dz > (separation + point.radius * 0.68) ** 2;
                     });
                     if (valid) break;
                 }
@@ -998,11 +998,13 @@
                     const size = i % 13 === 0 ? 0.48 + Math.random() * 0.52
                         : i % 4 === 0 ? 0.28 + Math.random() * 0.34
                         : 0.14 + Math.random() * 0.26;
-                    const p = i < 150 ? randomNonLivingFloorPoint(1.6, 'rockside', i) : randomNonLivingFloorPoint(1.6);
+                    // 石の最大寸法と生き物の体格を考慮し、初期配置でも生き物と重ならない余白を取る。
+                    const p = i < 150 ? randomNonLivingFloorPoint(2.8, 'rockside', i) : randomNonLivingFloorPoint(2.8);
                     const sx = 0.72 + Math.random() * 0.82;
                     const sz = 0.68 + Math.random() * 0.86;
                     const sy = 0.52 + Math.random() * 0.72;
-                    const obstacleRadius = size * Math.max(sx, sz) * 1.45 * 0.66 + 0.08;
+                    // インスタンス化された石のXZ外接半径を保守的に登録し、移動中の体が角を抜けないようにする。
+                    const obstacleRadius = size * Math.max(sx, sz) * 1.45 * 0.88 + 0.10;
                     const physics = window.DrifanSeabedPhysics;
                     if (physics) {
                         const cellSize = physics.cellSize;
