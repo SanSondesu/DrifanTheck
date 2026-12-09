@@ -401,7 +401,9 @@
                 physicsIndex.rock = {
                     x: rock ? rock.position.x : 0,
                     z: rock ? rock.position.z : 0,
-                    radius: Math.max(...rockFootprint) + 0.72
+                    radius: Math.max(...rockFootprint) + 0.72,
+                    footprint: rockFootprint.slice(),
+                    bins: rockFootprintBins
                 };
             }
             const rocksidePoint = (angle, extraMin = 0.9, extraMax = 6.2) => {
@@ -1449,6 +1451,20 @@
                 }
                 return found;
             };
+            // 岩は円ではなく、生成時に測定した方向別の接地輪郭をそのまま衝突判定に使う。
+            const rockBoundaryAtPosition = (x, z) => {
+                if (!physics || !physics.rock || !physics.rock.footprint) {
+                    return physics && physics.rock ? physics.rock.radius : 0;
+                }
+                const profile = physics.rock.footprint;
+                const bins = physics.rock.bins || profile.length;
+                const angle = Math.atan2(x - physics.rock.x, z - physics.rock.z);
+                const t = ((angle + Math.PI) / (Math.PI * 2)) * bins;
+                const base = Math.floor(t);
+                const i0 = ((base % bins) + bins) % bins;
+                const mix = t - base;
+                return profile[i0] * (1 - mix) + profile[(i0 + 1) % bins] * mix;
+            };
 
             const angleDelta = (from, to) => {
                 let delta = (to - from + Math.PI) % (Math.PI * 2);
@@ -1476,14 +1492,16 @@
                 let avoidX = 0;
                 let avoidZ = 0;
 
-                // 岩の接地範囲を円形に近似した保守的な衝突境界として扱う。
+                // 岩の方向別の実輪郭からの距離で回避し、必要以上に広い円形空白を作らない。
                 if (physics && physics.rock) {
                     const dx = object.position.x - physics.rock.x;
                     const dz = object.position.z - physics.rock.z;
                     const distance = Math.hypot(dx, dz) || 0.001;
-                    const safeDistance = physics.rock.radius + radius + 0.38;
-                    if (distance < safeDistance + 2.8) {
-                        const strength = THREE.MathUtils.clamp((safeDistance + 2.8 - distance) / 2.8, 0, 1);
+                    const rockEdge = rockBoundaryAtPosition(object.position.x, object.position.z);
+                    const surfaceGap = distance - rockEdge;
+                    const safeGap = radius + 0.38;
+                    if (surfaceGap < safeGap + 2.8) {
+                        const strength = THREE.MathUtils.clamp((safeGap + 2.8 - surfaceGap) / 2.8, 0, 1);
                         avoidX += dx / distance * strength * 2.6;
                         avoidZ += dz / distance * strength * 2.6;
                     }
@@ -1573,7 +1591,7 @@
                 const rock = physics && physics.rock;
                 if (rock) {
                     const d = Math.hypot(nextX - rock.x, nextZ - rock.z);
-                    if (d < rock.radius + radius + 0.30) blocked = true;
+                    if (d < rockBoundaryAtPosition(nextX, nextZ) + radius + 0.30) blocked = true;
                 }
                 if (!blocked && staticGrid) {
                     const near = nearbyStaticObstacles(nextX, nextZ);
