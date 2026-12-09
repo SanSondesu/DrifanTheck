@@ -1556,8 +1556,11 @@
 
                 const moving = data.isMoving ? 1 : 0;
                 const speedFactor = kind === 'starfish' ? 0.35 : 1;
-                const targetVX = desiredX * data.moveSpeed * moving * speedFactor;
-                const targetVZ = desiredZ * data.moveSpeed * moving * speedFactor;
+                // 体が実際に向いた方向へ進ませ、旋回中の横滑りを防ぐ。
+                const facingX = -Math.sin(object.rotation.y);
+                const facingZ = -Math.cos(object.rotation.y);
+                const targetVX = facingX * data.moveSpeed * moving * speedFactor;
+                const targetVZ = facingZ * data.moveSpeed * moving * speedFactor;
                 const acceleration = 1 - Math.exp(-dt * (kind === 'fish' ? 3.8 : 2.8));
                 data.velocityX += (targetVX - data.velocityX) * acceleration;
                 data.velocityZ += (targetVZ - data.velocityZ) * acceleration;
@@ -1612,12 +1615,19 @@
                     });
                 } else if (kind === 'crab' || kind === 'hermit') {
                     object.position.y = groundY + Math.abs(Math.sin(time * 7.5 + phase)) * Math.min(0.025, Math.hypot(data.velocityX, data.velocityZ) * 0.035);
-                    const gaitSpeed = 4.0 + data.moveSpeed * 5.0;
-                    const gaitStrength = data.isMoving ? 1 : 0.12;
+                    const travelSpeed = Math.hypot(data.velocityX, data.velocityZ);
+                    const gaitStrength = THREE.MathUtils.clamp(
+                        travelSpeed / Math.max(0.08, data.moveSpeed * 0.48), 0.10, 1
+                    );
+                    const gaitSpeed = (4.0 + data.moveSpeed * 5.0) * (0.42 + gaitStrength * 0.58);
+                    const limbsPerSide = kind === 'hermit' ? 3 : 4;
                     (data.limbMeshes || []).forEach((limb, index) => {
                         const baseZ = limb.userData.baseGaitRotationZ || 0;
                         const baseX = limb.userData.baseGaitRotationX || 0;
-                        const pairPhase = (index % 2 === 0 ? 0 : Math.PI) + Math.floor(index / 2) * 0.72 + data.gaitPhase;
+                        const legIndex = index % limbsPerSide;
+                        const sidePhase = index < limbsPerSide ? 0 : Math.PI;
+                        const pairPhase = (legIndex % 2 === 0 ? 0 : Math.PI)
+                            + sidePhase + Math.floor(legIndex / 2) * 0.58 + data.gaitPhase;
                         limb.rotation.z = baseZ + Math.sin(time * gaitSpeed + pairPhase) * 0.17 * gaitStrength;
                         limb.rotation.x = baseX + Math.cos(time * gaitSpeed + pairPhase) * 0.075 * gaitStrength;
                     });
