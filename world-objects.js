@@ -51,7 +51,7 @@
             sandTexture.magFilter = THREE.LinearFilter;
 
             // のぞく視点から遠景で砂地の端が見えにくいよう、床面を1.5倍に拡張。
-            // 分割数は維持し、広い砂丘状の起伏を強めて、細かな凹凸も少しだけ見えやすくする。
+            // 分割数は維持し、広い砂丘状の起伏と細かな凹凸を一段強める。
             // 中心位置・基準高さ・起伏の波長・海底オブジェクトの配置範囲は維持する。
             const sandGeometry = new THREE.PlaneGeometry(2400, 1800, 400, 300);
             const sandPositions = sandGeometry.attributes.position;
@@ -71,11 +71,11 @@
                     Math.sin(z * 0.41 - x * 0.19) * 0.30 +
                     Math.sin((x + z) * 0.53) * 0.15;
                 sandPositions.setZ(i,
-                    // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。
+                    // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。起伏は緩やかさを保ったまま強める。
                     // 急斜面や岩山にはせず、海底らしい緩やかな高低差を視認できる強さにする。
-                    broadRise * 0.34 +
-                    fineUndulation * 0.040 +
-                    microTexture * 0.009
+                    broadRise * 0.52 +
+                    fineUndulation * 0.055 +
+                    microTexture * 0.012
                 );
             }
             sandPositions.needsUpdate = true;
@@ -281,7 +281,7 @@
                     Math.sin(x * 0.34 + Math.sin(localZ * 0.27) * 0.6) * 0.55 +
                     Math.sin(localZ * 0.41 - x * 0.19) * 0.30 +
                     Math.sin((x + localZ) * 0.53) * 0.15;
-                return broadRise * 0.34 + fineUndulation * 0.040 + microTexture * 0.009;
+                return broadRise * 0.52 + fineUndulation * 0.055 + microTexture * 0.012;
             };
             const sandSurfaceYAt = (x, z) => seabedHeight + sandReliefAt(x, z) + 0.035;
             const mat = (color, roughness = 0.82, extra = {}) =>
