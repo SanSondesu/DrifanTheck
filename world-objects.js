@@ -51,7 +51,7 @@
             sandTexture.magFilter = THREE.LinearFilter;
 
             // のぞく視点から遠景で砂地の端が見えにくいよう、床面を1.5倍に拡張。
-            // 分割数は維持し、広い砂丘状の起伏と細かな凹凸を一段強める。
+            // 分割数は維持し、広い砂丘状の起伏に中規模のうねりを追加し、高低差を大きく強調する。
             // 中心位置・基準高さ・起伏の波長・海底オブジェクトの配置範囲は維持する。
             const sandGeometry = new THREE.PlaneGeometry(2400, 1800, 400, 300);
             const sandPositions = sandGeometry.attributes.position;
@@ -61,7 +61,9 @@
                 const broadRise =
                     Math.sin(x * 0.012 + Math.sin(z * 0.009) * 0.7) * 0.48 +
                     Math.sin(z * 0.016 - x * 0.006) * 0.32 +
-                    Math.sin((x + z) * 0.008) * 0.20;
+                    Math.sin((x + z) * 0.008) * 0.20 +
+                    Math.sin(x * 0.026 + Math.sin(z * 0.021) * 0.6) * 0.24 +
+                    Math.sin(z * 0.032 - x * 0.014) * 0.16;
                 const fineUndulation =
                     Math.sin(x * 0.13 + Math.sin(z * 0.11) * 0.55) * 0.55 +
                     Math.sin(z * 0.16 - x * 0.075) * 0.30 +
@@ -71,11 +73,11 @@
                     Math.sin(z * 0.41 - x * 0.19) * 0.30 +
                     Math.sin((x + z) * 0.53) * 0.15;
                 sandPositions.setZ(i,
-                    // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。起伏は緩やかさを保ったまま強める。
-                    // 急斜面や岩山にはせず、海底らしい緩やかな高低差を視認できる強さにする。
-                    broadRise * 0.52 +
-                    fineUndulation * 0.055 +
-                    microTexture * 0.012
+                    // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。大きな起伏と中規模のうねりを重ね、遠近どちらからも高低差を感じやすくする。
+                    // 急な段差にはせず、砂丘らしい連続した斜面を保ちながら、明確な高低差をつける。
+                    broadRise * 0.90 +
+                    fineUndulation * 0.090 +
+                    microTexture * 0.015
                 );
             }
             sandPositions.needsUpdate = true;
@@ -272,7 +274,9 @@
                 const broadRise =
                     Math.sin(x * 0.012 + Math.sin(localZ * 0.009) * 0.7) * 0.48 +
                     Math.sin(localZ * 0.016 - x * 0.006) * 0.32 +
-                    Math.sin((x + localZ) * 0.008) * 0.20;
+                    Math.sin((x + localZ) * 0.008) * 0.20 +
+                    Math.sin(x * 0.026 + Math.sin(localZ * 0.021) * 0.6) * 0.24 +
+                    Math.sin(localZ * 0.032 - x * 0.014) * 0.16;
                 const fineUndulation =
                     Math.sin(x * 0.13 + Math.sin(localZ * 0.11) * 0.55) * 0.55 +
                     Math.sin(localZ * 0.16 - x * 0.075) * 0.30 +
@@ -281,7 +285,7 @@
                     Math.sin(x * 0.34 + Math.sin(localZ * 0.27) * 0.6) * 0.55 +
                     Math.sin(localZ * 0.41 - x * 0.19) * 0.30 +
                     Math.sin((x + localZ) * 0.53) * 0.15;
-                return broadRise * 0.52 + fineUndulation * 0.055 + microTexture * 0.012;
+                return broadRise * 0.90 + fineUndulation * 0.090 + microTexture * 0.015;
             };
             const sandSurfaceYAt = (x, z) => seabedHeight + sandReliefAt(x, z) + 0.035;
             const mat = (color, roughness = 0.82, extra = {}) =>
