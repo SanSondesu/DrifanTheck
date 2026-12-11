@@ -76,8 +76,8 @@
                     // 広い砂丘状の起伏を主役にし、細かな波紋状の凹凸を重ねる。大きな砂丘状の起伏をさらに強調し、遠近どちらからも明確な高低差を感じられるようにする。
                     // 急な段差にはせず、砂丘らしい連続した斜面を保ちながら、明確な高低差をつける。
                     broadRise * 1.45 +
-                    fineUndulation * 0.12 +
-                    microTexture * 0.018
+                    fineUndulation * 0.24 +
+                    microTexture * 0.045
                 );
             }
             sandPositions.needsUpdate = true;
@@ -285,7 +285,7 @@
                     Math.sin(x * 0.34 + Math.sin(localZ * 0.27) * 0.6) * 0.55 +
                     Math.sin(localZ * 0.41 - x * 0.19) * 0.30 +
                     Math.sin((x + localZ) * 0.53) * 0.15;
-                return broadRise * 1.45 + fineUndulation * 0.12 + microTexture * 0.018;
+                return broadRise * 1.45 + fineUndulation * 0.24 + microTexture * 0.045;
             };
             const sandSurfaceYAt = (x, z) => seabedHeight + sandReliefAt(x, z) + 0.035;
             const mat = (color, roughness = 0.82, extra = {}) =>
