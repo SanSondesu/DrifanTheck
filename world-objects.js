@@ -788,68 +788,88 @@
                 return g;
             }
 
-            // 五腕のヒトデ：中央盤から先細りの腕、表面の小さな突起を別パーツで作る。
+            // 五腕のヒトデ：体の輪郭と表面模様を同じ座標系で生成し、腕の向きのずれを防ぐ。
             function makeStarfish() {
                 const g = new THREE.Group();
-                // ヒトデは円柱を星形に切ったような塊ではなく、
-                // 腕の先端が丸く、中央盤から薄く広がる柔らかな体として造形する。
                 const shape = new THREE.Shape();
                 const points = [];
                 for (let i = 0; i < 10; i++) {
                     const angle = -Math.PI / 2 + i * Math.PI / 5;
-                    const radius = i % 2 === 0 ? 0.58 : 0.235;
+                    const radius = i % 2 === 0 ? 0.59 : 0.245;
                     points.push(new THREE.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius));
                 }
                 const midpoints = points.map((p, i) => p.clone().add(points[(i + 1) % points.length]).multiplyScalar(0.5));
                 shape.moveTo(midpoints[midpoints.length - 1].x, midpoints[midpoints.length - 1].y);
                 for (let i = 0; i < points.length; i++) {
-                    const next = midpoints[i];
-                    shape.quadraticCurveTo(points[i].x, points[i].y, next.x, next.y);
+                    shape.quadraticCurveTo(points[i].x, points[i].y, midpoints[i].x, midpoints[i].y);
                 }
                 shape.closePath();
 
-                // 全体の厚みを大幅に抑え、縁は小さな丸みだけにする。
+                // ExtrudeGeometryの+Z面を上面(+Y)に向ける回転を維持。
+                // この回転では元Shapeの+Yがワールドローカル-Zになるため、模様側も同じ変換を使う。
                 const starGeo = new THREE.ExtrudeGeometry(shape, {
-                    depth: 0.045, bevelEnabled: true, bevelSegments: 3, steps: 1,
-                    bevelSize: 0.032, bevelThickness: 0.022, curveSegments: 12
+                    depth: 0.042, bevelEnabled: true, bevelSegments: 3, steps: 1,
+                    bevelSize: 0.026, bevelThickness: 0.018, curveSegments: 16
                 });
                 starGeo.rotateX(-Math.PI / 2);
                 const bodyMat = creatureMats.star.clone();
                 bodyMat.side = THREE.DoubleSide;
+                bodyMat.color.offsetHSL((Math.random() - 0.5) * 0.035, 0.025, (Math.random() - 0.5) * 0.045);
                 const body = new THREE.Mesh(starGeo, bodyMat);
                 body.position.y = 0.018;
                 g.add(body);
 
-                // 中央盤は小さく、低いドーム状にして腕との段差を作りすぎない。
-                const centralDisc = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), creatureMats.starLight);
-                centralDisc.scale.set(0.205, 0.055, 0.205);
-                centralDisc.position.set(0, 0.092, 0);
+                // 中央盤は低く滑らかにし、腕の付け根と自然につなぐ。
+                const centerMat = creatureMats.starLight.clone();
+                centerMat.color.copy(bodyMat.color).lerp(new THREE.Color(0xd9b99a), 0.34);
+                const centralDisc = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), centerMat);
+                centralDisc.scale.set(0.17, 0.034, 0.17);
+                centralDisc.position.set(0, 0.079, 0);
                 g.add(centralDisc);
 
-                // 腕ごとに粒状の管足・小突起を散らし、模様が厚みに埋もれないよう表面へ出す。
+                // 5本の腕それぞれに、腕の中心線と平行な細い表面模様を置く。
+                // 体の輪郭と同じくZ方向を反転させ、模様が隣の腕へずれないようにする。
+                const patternMat = creatureMats.starLight.clone();
+                patternMat.color.copy(bodyMat.color).lerp(new THREE.Color(0xe0c3a5), 0.48);
+                const finePatternMat = creatureMats.shellLight.clone();
+                finePatternMat.color.copy(bodyMat.color).lerp(new THREE.Color(0x6f5548), 0.22);
                 for (let arm = 0; arm < 5; arm++) {
                     const angle = -Math.PI / 2 + arm * Math.PI * 2 / 5;
-                    const dirX = Math.cos(angle), dirZ = Math.sin(angle);
-                    const sideX = -dirZ, sideZ = dirX;
-                    for (let i = 1; i <= 5; i++) {
-                        const r = 0.105 + i * 0.067;
-                        const spread = 0.025 + i * 0.003;
-                        const x = dirX * r;
-                        const z = dirZ * r;
-                        const bump = new THREE.Mesh(
-                            new THREE.SphereGeometry(1, 10, 8),
-                            i % 2 ? creatureMats.starLight : creatureMats.shellLight
-                        );
-                        bump.scale.set(0.027, 0.018, 0.027);
-                        bump.position.set(x, 0.105 + (i % 2) * 0.004, z);
-                        g.add(bump);
-                        // 腕の両縁に控えめな粒を添えて、五本の腕の形を読み取りやすくする。
-                        for (const sign of [-1, 1]) {
-                            const edge = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), creatureMats.starLight);
-                            edge.scale.set(0.014, 0.012, 0.014);
-                            edge.position.set(x + sideX * spread * sign, 0.096, z + sideZ * spread * sign);
-                            g.add(edge);
+                    const dirX = Math.cos(angle);
+                    const dirZ = -Math.sin(angle);
+                    const sideX = -dirZ;
+                    const sideZ = dirX;
+
+                    for (let stripe = -1; stripe <= 1; stripe++) {
+                        const offset = stripe * 0.045;
+                        const startR = 0.13 + Math.abs(stripe) * 0.025;
+                        const endR = stripe === 0 ? 0.49 : 0.405;
+                        const curvePoints = [];
+                        for (let step = 0; step <= 8; step++) {
+                            const t = step / 8;
+                            const r = startR + (endR - startR) * t;
+                            const lateral = offset * (0.45 + t * 0.85);
+                            curvePoints.push(new THREE.Vector3(
+                                dirX * r + sideX * lateral,
+                                0.086 + Math.sin(t * Math.PI) * 0.006,
+                                dirZ * r + sideZ * lateral
+                            ));
                         }
+                        const curve = new THREE.CatmullRomCurve3(curvePoints);
+                        g.add(new THREE.Mesh(
+                            new THREE.TubeGeometry(curve, 18, stripe === 0 ? 0.0055 : 0.0038, 5, false),
+                            stripe === 0 ? patternMat : finePatternMat
+                        ));
+                    }
+
+                    // 表面の粒は丸い節に見えないよう数を減らし、低く扁平な小斑点にする。
+                    for (let i = 1; i <= 3; i++) {
+                        const r = 0.19 + i * 0.075;
+                        const spot = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), patternMat);
+                        spot.scale.set(0.018, 0.006, 0.027);
+                        spot.position.set(dirX * r, 0.087, dirZ * r);
+                        spot.rotation.y = -angle;
+                        g.add(spot);
                     }
                 }
 
@@ -1081,8 +1101,41 @@
                 return geometry;
             };
             const shellRibMaterial = creatureMats.shellLight;
-            // 二枚貝の上下殻は共通形状を使い、個体数に比例したGeometry増加を防ぐ。
-            const bivalveValveGeometry = new THREE.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+            // ホタテ型の二枚貝用に、蝶番から扇状に広がる薄い殻面を共通Geometryとして生成。
+            // 上下殻は同じ輪郭を使い、殻ごとのGeometry増加を避ける。
+            function makeScallopValve(sign) {
+                const radialSteps = 12, angleSteps = 24;
+                const positions = [], indices = [];
+                for (let row = 0; row <= radialSteps; row++) {
+                    const t = row / radialSteps;
+                    for (let col = 0; col <= angleSteps; col++) {
+                        const u = col / angleSteps;
+                        const angle = (u - 0.5) * 2.12;
+                        const scallop = 1.0 + 0.018 * Math.cos(angle * 10.0);
+                        const radius = (0.12 + t * 0.88) * scallop;
+                        const x = Math.sin(angle) * radius;
+                        const z = 0.10 - Math.cos(angle) * radius;
+                        const dome = Math.sin(t * Math.PI * 0.5) * (0.88 + 0.12 * Math.cos(angle * 2.0));
+                        const y = sign * 0.115 * dome;
+                        positions.push(x, y, z);
+                    }
+                }
+                for (let row = 0; row < radialSteps; row++) {
+                    for (let col = 0; col < angleSteps; col++) {
+                        const a = row * (angleSteps + 1) + col;
+                        const b = a + angleSteps + 1;
+                        if (sign > 0) indices.push(a, b, a + 1, b, b + 1, a + 1);
+                        else indices.push(a, a + 1, b, b, a + 1, b + 1);
+                    }
+                }
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.setIndex(indices);
+                geometry.computeVertexNormals();
+                return geometry;
+            }
+            const bivalveUpperGeometry = makeScallopValve(1);
+            const bivalveLowerGeometry = makeScallopValve(-1);
             for (let i = 0; i < 210; i++) {
                 const shell = new THREE.Group();
                 const p = i < 48 ? randomNonLivingFloorPoint(2.1, 'rockside', i) : randomNonLivingFloorPoint();
@@ -1111,48 +1164,64 @@
                         shell.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, size * 0.012, 4, false), creatureMats.shellLight));
                     }
                 } else {
-                    // 二枚貝：開いた口のように見える内部をなくし、上下の殻が合わさった
-                    // 丸みのある閉じ気味の姿へ。薄い半球を2枚重ね、縁の合わせ目だけを残す。
+                    // 二枚貝：小さなホタテに近い扇形。蝶番側から丸い縁へ広がり、
+                    // 放射状の成長筋が殻の表面に沿って自然に伸びる。
                     const shellRadius = size * 1.02;
-                    const shellDepth = size * 0.82;
-                    const dome = size * 0.34;
-                    const valveGeometry = bivalveValveGeometry;
-                    // 既存の貝殻材質を共有し、個体ごとのマテリアル増加を避ける。
-                    const upperMaterial = shellTone;
-                    // 上下殻をほぼ閉じた柔らかな楕円形にし、暗い内側や大きな隙間をなくす。
-                    const lowerMaterial = shellTone;
-                    const upper = new THREE.Mesh(valveGeometry, upperMaterial);
-                    upper.scale.set(shellRadius, dome * 0.92, shellDepth);
+                    const shellDepth = size * 0.92;
+                    const dome = size * 0.30;
+                    const upper = new THREE.Mesh(bivalveUpperGeometry, shellTone);
+                    upper.scale.set(shellRadius, dome, shellDepth);
                     upper.position.y = size * 0.018;
                     shell.add(upper);
 
-                    const lower = new THREE.Mesh(valveGeometry, lowerMaterial);
-                    lower.scale.set(shellRadius * 0.96, dome * 0.76, shellDepth * 0.96);
-                    lower.rotation.x = Math.PI;
-                    lower.position.set(0, -size * 0.014, size * 0.006);
+                    const lower = new THREE.Mesh(bivalveLowerGeometry, shellTone);
+                    lower.scale.set(shellRadius * 0.985, dome * 0.82, shellDepth * 0.985);
+                    lower.position.set(0, -size * 0.012, size * 0.004);
                     shell.add(lower);
 
-                    // 蝶番は黒い球に見えないよう、殻色に近い小さな楕円にする。
-                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(size * 0.047, 12, 8), creatureMats.shellLight);
-                    hinge.scale.set(1.25, 0.52, 0.72);
-                    hinge.position.set(0, size * 0.004, shellDepth * 0.88);
+                    // 蝶番は殻色に近い小さな横長形状。黒い球や口のような暗部は作らない。
+                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), creatureMats.shellLight);
+                    hinge.scale.set(size * 0.075, size * 0.025, size * 0.035);
+                    hinge.position.set(0, size * 0.006, shellDepth * 0.105);
                     shell.add(hinge);
 
-                    // 成長筋は少数・極細にし、トゲや歯のような印象を避ける。
-                    for (let rib = -1; rib <= 1; rib++) {
-                        const a = rib * 0.48;
-                        const endX = Math.sin(a) * shellRadius * 0.78;
-                        const endZ = Math.cos(a) * shellDepth * 0.76;
-                        const ribCurve = new THREE.QuadraticBezierCurve3(
-                            new THREE.Vector3(0, dome * 0.84, 0),
-                            new THREE.Vector3(endX * 0.48, dome * 0.80, endZ * 0.48),
-                            new THREE.Vector3(endX, dome * 0.22, endZ)
-                        );
+                    // 9本の細い放射状の筋。中央の蝶番側から扇の縁へ、殻の丸みに沿わせる。
+                    const ribMaterial = creatureMats.shellLight;
+                    for (let rib = -4; rib <= 4; rib++) {
+                        const angle = rib * 0.225;
+                        const points = [];
+                        for (let step = 0; step <= 8; step++) {
+                            const t = step / 8;
+                            const radius = 0.16 + t * 0.79;
+                            const a = angle * (0.22 + t * 0.78);
+                            const x = Math.sin(a) * radius * shellRadius;
+                            const z = (0.10 - Math.cos(a) * radius) * shellDepth;
+                            const y = size * 0.018 + dome * Math.sin(t * Math.PI * 0.5) * (0.88 + 0.12 * Math.cos(a * 2.0)) + size * 0.006;
+                            points.push(new THREE.Vector3(x, y, z));
+                        }
+                        const curve = new THREE.CatmullRomCurve3(points);
                         shell.add(new THREE.Mesh(
-                            new THREE.TubeGeometry(ribCurve, 12, size * 0.0022, 4, false),
-                            creatureMats.shellLight
+                            new THREE.TubeGeometry(curve, 18, size * (rib === 0 ? 0.008 : 0.0055), 5, false),
+                            ribMaterial
                         ));
                     }
+
+                    // 縁は細い柔らかな輪郭線でまとめ、鋭い歯やトゲの印象を避ける。
+                    const rimPoints = [];
+                    for (let step = 0; step <= 32; step++) {
+                        const u = step / 32;
+                        const angle = (u - 0.5) * 2.12;
+                        const radius = 1.018 * (1.0 + 0.018 * Math.cos(angle * 10.0));
+                        rimPoints.push(new THREE.Vector3(
+                            Math.sin(angle) * radius * shellRadius,
+                            size * 0.018 + dome * (0.88 + 0.12 * Math.cos(angle * 2.0)) + size * 0.004,
+                            (0.10 - Math.cos(angle) * radius) * shellDepth
+                        ));
+                    }
+                    shell.add(new THREE.Mesh(
+                        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPoints), 48, size * 0.006, 5, false),
+                        ribMaterial
+                    ));
                 }
                 shell.position.set(p[0], p[1], p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
