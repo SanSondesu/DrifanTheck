@@ -1116,7 +1116,7 @@
                         const x = Math.sin(angle) * radius;
                         const z = 0.10 - Math.cos(angle) * radius;
                         const dome = Math.sin(t * Math.PI * 0.5) * (0.88 + 0.12 * Math.cos(angle * 2.0));
-                        const y = sign * 0.115 * dome;
+                        const y = sign * dome;
                         positions.push(x, y, z);
                     }
                 }
