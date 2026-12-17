@@ -1101,6 +1101,9 @@
                 return geometry;
             };
             const shellRibMaterial = creatureMats.shellLight;
+            // 拡大版ホタテモデルの蝶番を再現。全個体でGeometry/Materialを共有して負荷を抑える。
+            const scallopHingeGeometry = new THREE.SphereGeometry(1, 16, 10);
+            const scallopHingeMaterial = mat(0x946f4d, 0.76);
             // ホタテ型の二枚貝用に、蝶番から扇状に広がる薄い殻面を共通Geometryとして生成。
             // 上下殻は同じ輪郭を使い、殻ごとのGeometry増加を避ける。
             function makeScallopValve(sign) {
@@ -1179,9 +1182,10 @@
                     lower.position.set(0, -size * 0.012, size * 0.004);
                     shell.add(lower);
 
-                    // 蝶番は殻色に近い小さな横長形状。黒い球や口のような暗部は作らない。
-                    const hinge = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), creatureMats.shellLight);
-                    hinge.scale.set(size * 0.075, size * 0.025, size * 0.035);
+                    // 拡大版3Dモデルに合わせた蝶番。小さな点ではなく、殻幅の約1/3に届く
+                    // ふっくらした横長の靭帯として、上下の殻を自然につなぐ。
+                    const hinge = new THREE.Mesh(scallopHingeGeometry, scallopHingeMaterial);
+                    hinge.scale.set(size * 0.248, size * 0.023, size * 0.023);
                     hinge.position.set(0, size * 0.006, shellDepth * 0.105);
                     shell.add(hinge);
 
