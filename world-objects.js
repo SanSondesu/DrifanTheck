@@ -1182,7 +1182,7 @@
                     hinge.name = 'Scallop-Enlarged-Hinge';
                     shell.add(lower, upper, hinge);
                     // 元モデルの最下端を砂面に合わせる。全個体で同じ接地基準を使う。
-                    shell.userData.scallopGroundOffset = 0.12983486 * size;
+                    shell.userData.scallopGroundOffset = 0.0976339 * size;
                 }
                 shell.position.set(p[0], p[1] + (shell.userData.scallopGroundOffset || 0), p[2]);
                 shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
