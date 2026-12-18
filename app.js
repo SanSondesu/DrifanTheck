@@ -363,7 +363,9 @@ let scene, camera, renderer, water, sky;
             water.material.needsUpdate = true;
             scene.add(water);
 
-            scene.fog = null; // 霧は通常表示・海底表示とも完全に使用しない。
+            // FogExp2 は常時有効化するが、濃度は時間帯更新側で早朝だけ設定する。
+            // それ以外の時間は density=0 とし、従来の霧なしの見た目を維持する。
+            scene.fog = new THREE.FogExp2(0x9fb6c5, 0);
 
             sky = new THREE.Sky();
             sky.scale.setScalar(10000);
