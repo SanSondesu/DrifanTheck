@@ -1107,10 +1107,141 @@
                 Upper_shell_open: { count:225, faces:546, min:[-0.7053356,0.0706784,-0.3944663], max:[0.7511418,0.4691072,0.4527443], data:"CR5jACByBUVhAkd1Bk2OB3B9CHuOEyFZCiRnGD1GFEhaEUZzEleSD2CnGGhkE3F2E4SUFoCrGqupJx5AHiBLJkI+JEdVJFB1IF+MJWlhJHp1JIaTJIexJ5PKJaifJbGwKb7FPBImNRwyOTMjNkA7NUxUNFtvN3FdNYF3NYmSNpCyMZ3JOKudNryxN8HMThwJSRUdRyIuSDUeR0U6R1BWRWFrSmdHR3VXR4N3RouRR52uR7KURsOyR8TPR8TnTOnkWw4FWREZWSIsWDQdWUU5WFRWUWRnW2hGWHlXWIV0WY6SVp6sYKmEWLOTWcOyWMbMWc3oWe3UWfbiagAAawwYax0vaTEhakQ6alRVa2dHanpXaoZzapOTbKKoaKmAariTasGyasjNas3uatT+aOvXa/fpewEHewQZexkyey4ne0Q7e1JUe3lXe4Zze5WTe6Kle6l/e7qSe8Sye8fOe9Xre+/Re//mjQAAjAwYix0vjjEijUQ6jVVVjGdHjXpXjYZzjZOTi6Koj6iAjbiSjcGzjcjNjM3ujNT/jevXjPfpmw0EnhAZnSItnjQdnkU5nlRWpmRnnGhGnnlXnoV1no2SoZ6rnKiEnrSUncOyn8bMns3one7VnvfjqR0KrhUdsCMtrzUesEU6sFBWsWJrrWdHsHRXr4R3sYuRr56vr7KUsMSzsMPPr8Tnqebcq+vkuxImwhwyvTMkwUE7wUxVwlxuwHJdwYF3womSwZGxxZ7Iv6ucwbywv8HNubvi0B5B2SBL0UI+00dV01F1116L0mhh03p10oaT04exz5XM0qie0rGwzsDG5CBY7SRn3j1F40hZ5EZz5FeS6GCn32hk5HF244SU4YGq3auq7h5j9iBy8kZh9Ed18E2O8HB873uN/xt6/0Juw592/7uYcP/e0sD/zbid/7WTbf/c0L//3NC+/8ikev/Dn3b/5NfD/9zJsf/Do33/vJlx/7iVbv/j1sP/39PB/9vNu//CpoX/3NC//8mle//JpXv/4tS//9K4mP/IpHr/xaJ4/+PWw//j1sL/0bmc/7mXcP+4lW7/3tLA/9zQv//c0L7/y6Z7/8mlev/k18P/2cSo/9G0kf/Ho3r/5NfD/9vIrv/SuJf/wp92/7qXb//i1cL/39LA/8mxlf/m2ML/z66F/8mlev/k18L/2MGj/8ile//IpHr/5NfD/+TXw//YwqX/yqqD/8Wief/j1sP/3c24/8y0l/++oH3/3NC+/9/Kq//Rr4T/zah7/+XYwv/Yv5//yaV6/8ike//k18P/49XA/9W8nf/Jpn3/yKR6/+TXw//k18P/2sas/8mti/+3lG7/3dG//9zQv//dxaT/2LmS/8+pe//m2cL/28Ok/8qmev/l18P/4tO+/9S6mf/HpHr/yKR6/+TXw//k18P/2MKm/86ykf+5lm//uJVu/97RwP/c0L7/49G2/9q9mP/Qqnv/59nC/97Iqv/Lpnv/4tO9/9O4l//Ho3r/yKR7/+TXw//k18P/1r6h/8amgP+4lW//39LB/9zQv//dxaT/2LmS/8+pe//m2cL/28Ok/8qmev/l18P/4tO+/9S6mf/HpHr/yKR6/+TXw//k18P/2MKm/86ykf+5l2//uJVu/97RwP/c0L7/38qr/9Kvhf/NqHv/5djC/9i/n//JpXr/yKR7/+TXw//j1cD/1b2d/8ilfP/IpHr/5NfD/+TXw//Zxar/yayL/7eUbv/d0b//3NC//+bYwv/PrYX/yaV6/+TXwv/YwaP/yKV7/8ilev/k18P/5NfD/9jCpf/KqoP/xqJ5/+PWw//dzrn/zLOW/76gff/c0L//3NC+/8ume//JpXr/5NfD/9nEqf/QtJD/x6N6/+TXw//ax6z/0riX/8Ofdv+6l3D/4tXC/9/TwP/JsZX/tpRt/8mle//JpXv/4tS+/9K4l//IpHr/xqJ4/+PWw//j1sL/0bmc/7qXcP+4lW7/3tLA/9zQv//c0L7/yKR6/8Ofdv/k18P/3Mqy/8Oie/+8mXH/uJVu/+PWw//f08H/2827/8Onh//c0L//w592/7uYcP/e0sD/zLWa/7WTbf/c0L//3NC+/7mWb//c0L7/U2ZUZmdUZnhnZnd4U0FAU1RBeHeLd4qLVGdVZ2hVZ3loZ3h5VWhXaGpXaHl7QVRCVFVCaHtqeXiMeIuMVURCVVdEeY57eYyOjIuOV2pYamtYantre3xrQUIwi56MMEIxQkQxjJ+OjJ6fMUQzRFdFV1hFe498e46Pjp+hREUzjqKPjqGiMCIhMDEiM0U0WFtaWGtba21ba2xta3xtfH9tfH5/n56wnq+wMSQiMTMkoZ+yn7CyRUlIRVhJWFtJfJN/fI+Tj5KTMzQkobKiJDQlRUY0RUlGj5CTj6KQorKzNEY1Rjg1Rkk4kKaTkKKmoqOmW21cbW5cbX9uf4BuIiQTJBUTNDUlSVtKW1xKf5OAk5SAorSjorO0srDAsL7AJBYVJCUWJTUmssGzssDBFRYTNTgmSTk4SUo5k6aUpqeUo7amo7S2wL7BJjgoExYUJSYWXG5dbm9dboBvgIFvs8G0vr/BFiYXOCkoODkpbnJvprenpra3tMHCSlxLXF1LXW9gb3Jgb4FygYRygJSBlJWBFBYHSjo5Sks6S11OXWBOgZiEgZWYlKiVlKeowb/Pv8zPFgoHJigXtMK2KBsXKCkbtsa3tsLGFhcKFxsYKTkqOToqYHJhcnNhcoRzhIVzp7iop7e4wsPGwsHQwc/QChcLlaiYSz06S049Tk89TmBPYGFPhJmFhJiZmKiZqKuZCgsHFwwLFxgMOj08qKqrwtHDwtDRz8zQBwgABwsIKRwbKSocqLiqt8e4t8bHzM3QzNjNAAgBCAsBGBsMOjwqw9HG0M3bzdnbzdjZCwMBGxAMKjwuPD0uYXNic3Ric4Z0c4WGqriruLyruLm8xtHVKiscKi4rYWJPhZqGhZmauMe5xtbHxtXWDBANEBENEBsRGxwRHCsdPU8+T1A+T2JQmauaq6yax8i51dHW0dLWCwQDCwwE0NzR0NvcDA0EPT4uq72sq7y9uci80dzSZlNnZmd3U1RnZ3h3VFZnZ1ZpZ2l6Z3p4VEFDVENWeHqNeI2LVldpaVdqaWp6emp7i42KVkNEVkRXenuOeo6NQC8wQDBBQTAyQTJDjaCLi6Cei56Kip6dV1laV1pqalpsamx7e2x+e359MjNDQzNEjqGNjaGgREdXV0dae36Se5KOjpKRR0haREdIRDNIjpKhMiMkMiQzMzY3MzdIkqWhoaWkobKgoLKxWltsbFttbG1+fm1/SElaWklbfn+Skn+TMzQ3oaWiMyQlMyU0NCU3oaWzobOyNyUnNzhISDhJkpOmkqalpbWzW15tbV5wbXB/f3CCW0leW15fXl9wcF9xcHGCgnGDgoN/f4KTSUxegoOWgpaTpaa1JBUlNycoNyg4SUpNSU1MTE1eXk1floOXlpeTk5eUpra1FRYlSThNk5amJRYZJRknODtNlpemppeps7XEs8TBODk7pqmnGRonJxooOCg5X2BxcWBycXKDg3KEpqe2tbbFtcXEFQkKFQoWKCk5p7e2wc/AwM/OTU5fX05gg4SXl4SYOSksOSw7OzxNTTxOl5iql6qpp6m6p7q3wcTPFgoOFg4ZGQ4PGQ8aKBobtsbFxMXUxNTPz9TTLC07Oy08qaq7qbu6DgoPYE5hcnN1hIWYuru3CgsPGg8QGhAbKRseKR4sTjw9Tk9hc2F1c3WFmIWZmJmrmKuqt7rJt8nGxcbVxdXUz9TQLB4fLB8tT1FhYVFkYWR1hXWIhYiZmYiburvKusrJCgILz9Dbz9vaAgML0NTbCwMPLS48Tz1RZGV1iHWJmZurqqu7u6u81N3bDwMFGxAeLR8gLSAuUVJkZFJldWV2dXaJiImbq5utu7zLu8vKycrGxsnVDwUQEBEeHhEfPT4/PT9RUT9Sm4mcm5ytrZyura6rq66sycrV1crW1NXdBQYQHxESytfW1d7dBAUDBAYFBA0QBBAGERwfHB0fHSAfHSsuHS4gPlBSPlI/UGJlUGVSYmNlYnR2YnZldIaJdIl2hoeJhpqchpyJmqyumq6crL28rLyrvMjLyMrLyMfKx9bXx9fK0tXW0tze0t7V3N3e3Nvd2d/g2eDbQTAvQS9AMCEjMCMyISIjIiQjIhMVIhUkExQVFAcJFAkVBwoJBwACBwIKAAECAQMCnZ6Lip2Lsa+eoLGesbCvsbKwwL++zsy/wM6/zs/M2tjMz9rM2tnY2tvZ" },
                 Hinge_ligament: { count:242, faces:315, min:[-0.248,-0.0380134,-0.3780134], max:[0.248,0.0080133,-0.3319867], data:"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" }
             };
+            // 共有されたホタテ元メッシュを基準データとして保持する。
+            // 元データは8bit量子化されているため、読み込み時に検証し、表面を1段階だけLoop細分化する。
+            // 1段階に抑えることで、輪郭の滑らかさとモバイル端末での描画負荷を両立する。
+            function subdivideScallopSurface(sourceGeometry) {
+                const sourcePosition = sourceGeometry.getAttribute('position');
+                const sourceColor = sourceGeometry.getAttribute('color');
+                const sourceIndex = sourceGeometry.index;
+                if (!sourcePosition || !sourceColor || !sourceIndex || sourceIndex.count % 3 !== 0) {
+                    throw new Error('Invalid scallop source geometry.');
+                }
+
+                const oldPositions = [];
+                const oldColors = [];
+                for (let i = 0; i < sourcePosition.count; i++) {
+                    oldPositions.push([
+                        sourcePosition.getX(i), sourcePosition.getY(i), sourcePosition.getZ(i)
+                    ]);
+                    oldColors.push([
+                        sourceColor.getX(i), sourceColor.getY(i),
+                        sourceColor.getZ(i), sourceColor.itemSize > 3 ? sourceColor.getW(i) : 1
+                    ]);
+                }
+                const oldIndices = Array.from(sourceIndex.array);
+                const neighbors = Array.from({ length: oldPositions.length }, () => new Set());
+                const edges = new Map();
+                const edgeKey = (a, b) => a < b ? a + ':' + b : b + ':' + a;
+
+                const registerEdge = (a, b, opposite) => {
+                    const key = edgeKey(a, b);
+                    let edge = edges.get(key);
+                    if (!edge) {
+                        edge = { a: Math.min(a, b), b: Math.max(a, b), opposites: [], newIndex: -1 };
+                        edges.set(key, edge);
+                    }
+                    edge.opposites.push(opposite);
+                    neighbors[a].add(b);
+                    neighbors[b].add(a);
+                };
+
+                for (let i = 0; i < oldIndices.length; i += 3) {
+                    const a = oldIndices[i], b = oldIndices[i + 1], c = oldIndices[i + 2];
+                    registerEdge(a, b, c);
+                    registerEdge(b, c, a);
+                    registerEdge(c, a, b);
+                }
+
+                const nextPositions = oldPositions.map((point, index) => {
+                    const adjacent = Array.from(neighbors[index]);
+                    const boundary = adjacent.filter(other => {
+                        const edge = edges.get(edgeKey(index, other));
+                        return edge && edge.opposites.length === 1;
+                    });
+                    if (boundary.length === 2) {
+                        const p0 = oldPositions[boundary[0]];
+                        const p1 = oldPositions[boundary[1]];
+                        return [
+                            point[0] * 0.75 + (p0[0] + p1[0]) * 0.125,
+                            point[1] * 0.75 + (p0[1] + p1[1]) * 0.125,
+                            point[2] * 0.75 + (p0[2] + p1[2]) * 0.125
+                        ];
+                    }
+                    const valence = adjacent.length;
+                    if (valence < 3 || boundary.length > 0) return point.slice();
+                    const beta = valence === 3 ? 3 / 16 : 3 / (8 * valence);
+                    const sum = [0, 0, 0];
+                    for (const other of adjacent) {
+                        const p = oldPositions[other];
+                        sum[0] += p[0]; sum[1] += p[1]; sum[2] += p[2];
+                    }
+                    const ownWeight = 1 - valence * beta;
+                    return [
+                        point[0] * ownWeight + sum[0] * beta,
+                        point[1] * ownWeight + sum[1] * beta,
+                        point[2] * ownWeight + sum[2] * beta
+                    ];
+                });
+
+                let nextIndex = oldPositions.length;
+                for (const edge of edges.values()) edge.newIndex = nextIndex++;
+                const nextColors = oldColors.map(color => color.slice());
+                for (const edge of edges.values()) {
+                    const a = oldPositions[edge.a], b = oldPositions[edge.b];
+                    const opposites = edge.opposites;
+                    let p;
+                    if (opposites.length >= 2) {
+                        const c = oldPositions[opposites[0]], d = oldPositions[opposites[1]];
+                        p = [
+                            (a[0] + b[0]) * 0.375 + (c[0] + d[0]) * 0.125,
+                            (a[1] + b[1]) * 0.375 + (c[1] + d[1]) * 0.125,
+                            (a[2] + b[2]) * 0.375 + (c[2] + d[2]) * 0.125
+                        ];
+                    } else {
+                        p = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+                    }
+                    nextPositions.push(p);
+                    const ca = oldColors[edge.a], cb = oldColors[edge.b];
+                    nextColors.push(ca.map((value, channel) => (value + cb[channel]) * 0.5));
+                }
+
+                const nextIndices = [];
+                for (let i = 0; i < oldIndices.length; i += 3) {
+                    const a = oldIndices[i], b = oldIndices[i + 1], c = oldIndices[i + 2];
+                    const ab = edges.get(edgeKey(a, b)).newIndex;
+                    const bc = edges.get(edgeKey(b, c)).newIndex;
+                    const ca = edges.get(edgeKey(c, a)).newIndex;
+                    nextIndices.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+                }
+
+                const refined = new THREE.BufferGeometry();
+                refined.setAttribute('position', new THREE.Float32BufferAttribute(nextPositions.flat(), 3));
+                refined.setAttribute('color', new THREE.Float32BufferAttribute(nextColors.flat(), 4));
+                refined.setIndex(nextIndices);
+                refined.computeVertexNormals();
+                refined.normalizeNormals();
+                refined.computeBoundingSphere();
+                refined.userData.sourceVertexCount = sourcePosition.count;
+                refined.userData.sourceTriangleCount = sourceIndex.count / 3;
+                refined.userData.subdivisionLevel = 1;
+                sourceGeometry.dispose();
+                return refined;
+            }
+
             function buildScallopGeometry(part) {
                 const info = scallopMeshData[part];
+                if (!info || !info.data || !Number.isInteger(info.count) || !Number.isInteger(info.faces)) {
+                    throw new Error('Missing scallop source mesh: ' + part);
+                }
                 const bytes = Uint8Array.from(atob(info.data), char => char.charCodeAt(0));
-                const geometry = new THREE.BufferGeometry();
+                const positionBytes = info.count * 3;
+                const colorBytes = info.count * 4;
+                const indexBytes = info.faces * 3;
+                if (bytes.length !== positionBytes + colorBytes + indexBytes) {
+                    throw new Error('Scallop source data length mismatch: ' + part);
+                }
+
                 const positions = new Float32Array(info.count * 3);
                 let offset = 0;
                 for (let i = 0; i < info.count; i++) {
@@ -1119,35 +1250,48 @@
                             (bytes[offset++] / 255) * (info.max[axis] - info.min[axis]);
                     }
                 }
-                // 元データのRGBA頂点カラーを4成分のまま保持する。
-                // 殻のアルファは全て不透明、蝶番は元モデルの透過情報を持つ。
-                const colors = new Uint8Array(info.count * 4);
-                for (let i = 0; i < info.count * 4; i++) colors[i] = bytes[offset + i];
-                offset += info.count * 4;
-                const indices = bytes.slice(offset, offset + info.faces * 3);
+                const colors = new Float32Array(info.count * 4);
+                for (let i = 0; i < colors.length; i++) colors[i] = bytes[offset++] / 255;
+                const indices = bytes.slice(offset, offset + indexBytes);
+                for (let i = 0; i < indices.length; i++) {
+                    if (indices[i] >= info.count) throw new Error('Scallop source index out of range: ' + part);
+                }
+
+                const geometry = new THREE.BufferGeometry();
                 geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-                geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true));
+                geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
                 geometry.setIndex(new THREE.BufferAttribute(indices, 1));
                 geometry.computeVertexNormals();
-                geometry.computeBoundingSphere();
-                return geometry;
+                return subdivideScallopSurface(geometry);
             }
             const bivalveLowerGeometry = buildScallopGeometry('Lower_shell');
             const bivalveUpperGeometry = buildScallopGeometry('Upper_shell_open');
             const bivalveHingeGeometry = buildScallopGeometry('Hinge_ligament');
             const bivalveShellMaterial = new THREE.MeshStandardMaterial({
+                color: 0xf0e5d3,
                 vertexColors: true,
-                roughness: 0.88,
+                roughness: 0.94,
                 metalness: 0.0,
+                flatShading: false,
                 side: THREE.DoubleSide
             });
+            // 蝶番は透明面として別描画せず、不透明な材質で殻との奥行き関係を安定させる。
             const bivalveHingeMaterial = new THREE.MeshStandardMaterial({
+                color: 0xe0cfb5,
                 vertexColors: true,
-                roughness: 0.92,
+                roughness: 0.96,
                 metalness: 0.0,
+                flatShading: false,
                 side: THREE.DoubleSide,
-                transparent: true,
-                depthWrite: false
+                transparent: false,
+                opacity: 1,
+                depthWrite: true
+            });
+            const bivalveHingeCoreGeometry = new THREE.SphereGeometry(1, 16, 12);
+            const bivalveHingeCoreMaterial = new THREE.MeshStandardMaterial({
+                color: 0x806b57,
+                roughness: 0.93,
+                metalness: 0.0
             });
             for (let i = 0; i < 210; i++) {
                 const shell = new THREE.Group();
@@ -1177,28 +1321,68 @@
                         shell.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, size * 0.012, 4, false), creatureMats.shellLight));
                     }
                 } else {
-                    // 添付された拡大版3Dモデルの上下殻と蝶番を、そのまま共有Geometryで配置。
+                    // 元モデルの上下殻・蝶番を同じ座標系で保持し、同一スケールで配置する。
                     const lower = new THREE.Mesh(bivalveLowerGeometry, bivalveShellMaterial);
                     const upper = new THREE.Mesh(bivalveUpperGeometry, bivalveShellMaterial);
                     const hinge = new THREE.Mesh(bivalveHingeGeometry, bivalveHingeMaterial);
-                    // 3パーツは同じ元モデル座標系にあるため、個別の位置補正を加えず
-                    // 同一の一様スケールだけを適用して接合位置を維持する。
                     lower.scale.setScalar(size);
                     upper.scale.setScalar(size);
                     hinge.scale.setScalar(size);
                     lower.name = 'Scallop-Lower-Valve';
                     upper.name = 'Scallop-Upper-Valve';
                     hinge.name = 'Scallop-Original-Hinge-Ligament';
-                    hinge.renderOrder = 1;
-                    shell.add(lower, upper, hinge);
+                    // 小さな点に見えていた根元を、殻の幅に対して自然な楕円状の蝶番芯で補強。
+                    const hingeCore = new THREE.Mesh(bivalveHingeCoreGeometry, bivalveHingeCoreMaterial);
+                    hingeCore.position.set(0, -0.014, -0.355);
+                    hingeCore.scale.set(0.105, 0.060, 0.068);
+                    hingeCore.name = 'Scallop-Hinge-Core';
+                    shell.add(lower, upper, hinge, hingeCore);
                 }
-                // 元モデルの形状は変形せず、個体ごとの傾きと全体スケールを適用した後に
-                // 実際の最下点を測り、砂面へ接地させる。
-                shell.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.20);
+
+                // 個体ごとの向きは残しつつ、砂面の傾斜を有限差分で求めて殻の基準面を合わせる。
+                shell.rotation.set(
+                    (Math.random() - 0.5) * 0.14,
+                    Math.random() * Math.PI * 2,
+                    (Math.random() - 0.5) * 0.14
+                );
                 shell.scale.setScalar(1.35);
+                const slopeStep = 0.45;
+                const slopeX = (sandSurfaceYAt(p[0] + slopeStep, p[2]) - sandSurfaceYAt(p[0] - slopeStep, p[2])) / (2 * slopeStep);
+                const slopeZ = (sandSurfaceYAt(p[0], p[2] + slopeStep) - sandSurfaceYAt(p[0], p[2] - slopeStep)) / (2 * slopeStep);
+                const terrainNormal = new THREE.Vector3(-slopeX, 1, -slopeZ).normalize();
+                const terrainAlignment = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), terrainNormal);
+                const yaw = new THREE.Quaternion().setFromAxisAngle(terrainNormal, shell.rotation.y);
+                shell.quaternion.copy(yaw.multiply(terrainAlignment));
+
+                // 下殻の最下部だけでなく、接地縁の複数頂点を砂面と照合し、斜面への食い込みを抑える。
+                shell.position.set(p[0], 0, p[2]);
                 shell.updateMatrixWorld(true);
-                const scallopBounds = new THREE.Box3().setFromObject(shell);
-                shell.position.set(p[0], p[1] - scallopBounds.min.y, p[2]);
+                const lowerMesh = shell.getObjectByName('Scallop-Lower-Valve');
+                let requiredGroundY = -Infinity;
+                if (lowerMesh && lowerMesh.geometry && lowerMesh.geometry.attributes.position) {
+                    const lowerPositions = lowerMesh.geometry.attributes.position;
+                    const worldVertex = new THREE.Vector3();
+                    const worldVertices = [];
+                    let lowestY = Infinity;
+                    for (let v = 0; v < lowerPositions.count; v++) {
+                        worldVertex.fromBufferAttribute(lowerPositions, v);
+                        lowerMesh.localToWorld(worldVertex);
+                        worldVertices.push(worldVertex.clone());
+                        if (worldVertex.y < lowestY) lowestY = worldVertex.y;
+                    }
+                    const contactBand = Math.max(0.018, size * 1.35 * 0.12);
+                    for (const vertex of worldVertices) {
+                        if (vertex.y > lowestY + contactBand) continue;
+                        requiredGroundY = Math.max(requiredGroundY, sandSurfaceYAt(vertex.x, vertex.z) - vertex.y);
+                    }
+                }
+                if (!Number.isFinite(requiredGroundY)) {
+                    shell.updateMatrixWorld(true);
+                    const fallbackBounds = new THREE.Box3().setFromObject(shell);
+                    requiredGroundY = p[1] - fallbackBounds.min.y;
+                }
+                shell.position.y = requiredGroundY + 0.006;
+                shell.updateMatrixWorld(true);
                 shell.name = i % 2 === 0 ? 'Seabed-SpiralShell' : 'Seabed-BivalveShell';
                 scene.add(shell);
             }
