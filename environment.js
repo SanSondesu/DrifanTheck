@@ -802,15 +802,19 @@ function updateUnderwaterLightRays(time) {
 
         function getFloaterCollisionRadius(floater, dirX, dirZ) {
             const data = floater.userData || {};
-            const fallback = data.collisionRadius || 1.5;
-            const halfLength = data.collisionHalfLength || fallback;
-            const halfWidth = data.collisionHalfWidth || fallback;
+            const fallback = Math.max(0.5, data.collisionRadius || 1.5);
+            const halfLength = Math.max(0.5, data.collisionHalfLength || fallback);
+            const halfWidth = Math.max(0.5, data.collisionHalfWidth || fallback);
             const angle = floater.rotation.y || 0;
             const along = dirX * Math.cos(angle) - dirZ * Math.sin(angle);
             const across = dirX * Math.sin(angle) + dirZ * Math.cos(angle);
-            const normalized = (along * along) / (halfLength * halfLength)
-                + (across * across) / (halfWidth * halfWidth);
-            return normalized > 0 ? 1 / Math.sqrt(normalized) : fallback;
+
+            // 楕円の中心からの半径（ray intersection）ではなく、
+            // 接触法線方向の支持半径を使い、2物体の接触距離を安定して求める。
+            return Math.sqrt(
+                halfLength * halfLength * along * along
+                + halfWidth * halfWidth * across * across
+            );
         }
 
         let lastRenderTime = 0;
@@ -1254,49 +1258,109 @@ function updateUnderwaterLightRays(time) {
                 }
             });
 
-            // 漂流物同士の重なりを防ぐ。衝突時は押し分け、進行方向も少しだけ補正する
-            // 3回の解決パスで密集時の押し戻し不足を減らす
+            // 漂流物同士の接触を解決する。
+            // 空間グリッドで近隣候補だけを調べ、物体数が増えても全組み合わせ判定を避ける。
+            const collisionEntries = [];
+            let maxCollisionHalfExtent = 0;
+            for (let i = 0; i < floaters.length; i++) {
+                const floater = floaters[i];
+                if (floater.userData.isBottle && floater.userData.isSinking) continue;
+                const data = floater.userData || {};
+                maxCollisionHalfExtent = Math.max(
+                    maxCollisionHalfExtent,
+                    data.collisionHalfLength || data.collisionRadius || 1.5,
+                    data.collisionHalfWidth || data.collisionRadius || 1.5
+                );
+                collisionEntries.push({ floater, index: i });
+            }
+
+            // セル幅を最大半径の直径以上にするため、衝突し得る物体は
+            // 必ず同一セルか隣接セル（3×3）に入る。
+            const collisionCellSize = Math.max(16, maxCollisionHalfExtent * 2 + 1);
+
             for (let pass = 0; pass < 3; pass++) {
-                for (let i = 0; i < floaters.length; i++) {
-                    const a = floaters[i];
-                    if (a.userData.isBottle && a.userData.isSinking) continue;
-                    for (let j = i + 1; j < floaters.length; j++) {
-                        const b = floaters[j];
-                        if (b.userData.isBottle && b.userData.isSinking) continue;
-                        const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
-                        const distSq = dx * dx + dz * dz;
-                        const dist = Math.sqrt(Math.max(distSq, 0.0001));
-                        // 同位置に重なった場合も、毎フレーム方向が反転しない決定的な法線を使う。
-                        const fallbackAngle = (i * 17 + j * 31) * 2.399963229728653;
-                        const nx = distSq < 0.0001 ? Math.cos(fallbackAngle) : dx / dist;
-                        const nz = distSq < 0.0001 ? Math.sin(fallbackAngle) : dz / dist;
-                        // 各物体の長軸・短軸と現在の向きに沿った接触半径を使う。
-                        const minDist = getFloaterCollisionRadius(a, nx, nz)
-                            + getFloaterCollisionRadius(b, -nx, -nz);
-                        if (distSq >= minDist * minDist) continue;
-                        const overlap = minDist - dist;
-                        const massA = a.userData.collisionMass || (a.userData.isBoat ? 2.2 : a.userData.isDriftwood ? 1.8 : 1);
-                        const massB = b.userData.collisionMass || (b.userData.isBoat ? 2.2 : b.userData.isDriftwood ? 1.8 : 1);
-                        const invA = 1 / massA, invB = 1 / massB, invTotal = invA + invB;
-                        const correction = overlap * 0.62;
-                        const pushA = correction * invA / invTotal, pushB = correction * invB / invTotal;
-                        a.position.x -= nx * pushA; a.position.z -= nz * pushA;
-                        b.position.x += nx * pushB; b.position.z += nz * pushB;
-                        if (pass === 0) {
-                            const relativeX = b.userData.vx - a.userData.vx;
-                            const relativeZ = b.userData.vz - a.userData.vz;
-                            const relativeSpeed = relativeX * nx + relativeZ * nz;
-                            if (relativeSpeed < 0) {
-                                const impulse = -relativeSpeed * 0.28 / invTotal;
-                                a.userData.vx -= nx * impulse * invA;
-                                a.userData.vz -= nz * impulse * invA;
-                                b.userData.vx += nx * impulse * invB;
-                                b.userData.vz += nz * impulse * invB;
-                                // 接触のかすかな接線成分だけを回転に移し、跳ね返りを穏やかにする。
-                                const tangentSpeed = relativeX * nz - relativeZ * nx;
-                                const spin = THREE.MathUtils.clamp(tangentSpeed * 0.012, -0.0012, 0.0012);
-                                a.userData.rotSpeed = THREE.MathUtils.clamp(a.userData.rotSpeed - spin * invA, -0.012, 0.012);
-                                b.userData.rotSpeed = THREE.MathUtils.clamp(b.userData.rotSpeed + spin * invB, -0.012, 0.012);
+                const collisionGrid = new Map();
+
+                for (const entry of collisionEntries) {
+                    const x = Math.floor(entry.floater.position.x / collisionCellSize);
+                    const z = Math.floor(entry.floater.position.z / collisionCellSize);
+                    const key = x + ',' + z;
+                    let bucket = collisionGrid.get(key);
+                    if (!bucket) {
+                        bucket = [];
+                        collisionGrid.set(key, bucket);
+                    }
+                    bucket.push(entry);
+                }
+
+                for (const entryA of collisionEntries) {
+                    const a = entryA.floater;
+                    const dataA = a.userData || {};
+                    const cellX = Math.floor(a.position.x / collisionCellSize);
+                    const cellZ = Math.floor(a.position.z / collisionCellSize);
+                    const centerYA = a.position.y + (Number.isFinite(dataA.collisionCenterY) ? dataA.collisionCenterY : 0);
+                    const halfHeightA = Math.max(0.15, dataA.collisionHalfHeight || 0.6);
+
+                    for (let offsetX = -1; offsetX <= 1; offsetX++) {
+                        for (let offsetZ = -1; offsetZ <= 1; offsetZ++) {
+                            const bucket = collisionGrid.get((cellX + offsetX) + ',' + (cellZ + offsetZ));
+                            if (!bucket) continue;
+
+                            for (const entryB of bucket) {
+                                if (entryB.index <= entryA.index) continue;
+                                const b = entryB.floater;
+                                const dataB = b.userData || {};
+                                const centerYB = b.position.y + (Number.isFinite(dataB.collisionCenterY) ? dataB.collisionCenterY : 0);
+                                const halfHeightB = Math.max(0.15, dataB.collisionHalfHeight || 0.6);
+
+                                // 高さが大きく異なる物体は水平投影が重なっても接触させない。
+                                if (Math.abs(centerYB - centerYA) > halfHeightA + halfHeightB + 0.35) continue;
+
+                                const dx = b.position.x - a.position.x;
+                                const dz = b.position.z - a.position.z;
+                                const distSq = dx * dx + dz * dz;
+                                const fallbackAngle = (entryA.index * 17 + entryB.index * 31) * 2.399963229728653;
+                                const dist = Math.sqrt(distSq);
+                                const nx = distSq < 0.0001 ? Math.cos(fallbackAngle) : dx / dist;
+                                const nz = distSq < 0.0001 ? Math.sin(fallbackAngle) : dz / dist;
+
+                                // 各モデルの向きと長短軸に沿った支持半径で接触距離を近似。
+                                const minDist = getFloaterCollisionRadius(a, nx, nz)
+                                    + getFloaterCollisionRadius(b, -nx, -nz);
+                                if (distSq >= minDist * minDist) continue;
+
+                                const overlap = minDist - dist;
+                                const massA = dataA.collisionMass || (dataA.isBoat ? 2.2 : dataA.isDriftwood ? 1.8 : 1);
+                                const massB = dataB.collisionMass || (dataB.isBoat ? 2.2 : dataB.isDriftwood ? 1.8 : 1);
+                                const invA = 1 / massA;
+                                const invB = 1 / massB;
+                                const invTotal = invA + invB;
+                                const correction = overlap * 0.62;
+                                const pushA = correction * invA / invTotal;
+                                const pushB = correction * invB / invTotal;
+                                a.position.x -= nx * pushA;
+                                a.position.z -= nz * pushA;
+                                b.position.x += nx * pushB;
+                                b.position.z += nz * pushB;
+
+                                if (pass === 0) {
+                                    const relativeX = (dataB.vx || 0) - (dataA.vx || 0);
+                                    const relativeZ = (dataB.vz || 0) - (dataA.vz || 0);
+                                    const relativeSpeed = relativeX * nx + relativeZ * nz;
+                                    if (relativeSpeed < 0) {
+                                        const impulse = -relativeSpeed * 0.28 / invTotal;
+                                        dataA.vx = (dataA.vx || 0) - nx * impulse * invA;
+                                        dataA.vz = (dataA.vz || 0) - nz * impulse * invA;
+                                        dataB.vx = (dataB.vx || 0) + nx * impulse * invB;
+                                        dataB.vz = (dataB.vz || 0) + nz * impulse * invB;
+
+                                        // 接触の接線成分だけを控えめに回転へ移す。
+                                        const tangentSpeed = relativeX * nz - relativeZ * nx;
+                                        const spin = THREE.MathUtils.clamp(tangentSpeed * 0.012, -0.0012, 0.0012);
+                                        dataA.rotSpeed = THREE.MathUtils.clamp((dataA.rotSpeed || 0) - spin * invA, -0.012, 0.012);
+                                        dataB.rotSpeed = THREE.MathUtils.clamp((dataB.rotSpeed || 0) + spin * invB, -0.012, 0.012);
+                                    }
+                                }
                             }
                         }
                     }
