@@ -2900,10 +2900,13 @@
                 f.updateMatrixWorld(true);
                 const bounds = new THREE.Box3().setFromObject(f);
                 const size = bounds.getSize(new THREE.Vector3());
+                const boundsCenter = bounds.getCenter(new THREE.Vector3());
                 f.userData.collisionHalfLength = Math.max(localSize.x, localSize.z) * 0.5 + 0.16;
                 f.userData.collisionHalfWidth = Math.min(localSize.x, localSize.z) * 0.5 + 0.16;
+                f.userData.collisionHalfHeight = size.y * 0.5 + 0.12;
+                f.userData.collisionCenterY = boundsCenter.y - f.position.y;
                 f.userData.collisionRadius = Math.max(size.x, size.z) * 0.46 + 0.28;
                 f.userData.tapHitRadius = Math.max(size.x, size.y, size.z) * 0.52 + 0.35;
-                f.userData.tapHitCenterY = bounds.getCenter(new THREE.Vector3()).y - f.position.y;
+                f.userData.tapHitCenterY = f.userData.collisionCenterY;
             });
         }
